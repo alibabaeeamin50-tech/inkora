@@ -1,0 +1,107 @@
+﻿.topbar {
+  height: var(--topbar-height);
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+
+  padding: 0 34px;
+
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.search {
+  width: min(390px, 48%);
+
+  min-height: 42px;
+
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  padding: 0 14px;
+
+  color: var(--text-secondary);
+  background: var(--background);
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  font-size: 11px;
+}
+
+.search kbd {
+  margin-inline-start: auto;
+  padding: 3px 7px;
+
+  border-radius: 5px;
+  background: var(--surface-soft);
+
+  font-family: inherit;
+  font-size: 9px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.iconButton {
+  width: 38px;
+  height: 38px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--text-secondary);
+  border-radius: 11px;
+}
+
+.divider {
+  width: 1px;
+  height: 27px;
+  background: var(--border);
+}
+
+.profile {
+  width: 36px;
+  height: 36px;
+
+  display: grid;
+  place-items: center;
+
+  color: white;
+  background: var(--navy);
+  border-radius: 12px;
+
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.createButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 10px 15px;
+
+  color: white;
+  background: var(--brand);
+  border-radius: 11px;
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    padding-inline: 13px;
+  }
+
+  .search {
+    display: none;
+  }
+}

@@ -1,0 +1,50 @@
+.trigger {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #e6e2ef);
+  border-radius: 10px;
+  color: var(--text-primary, #39344f);
+  background: var(--surface, #fff);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.trigger:hover {
+  border-color: #8173ed;
+  color: #6757e8;
+  background: rgba(103, 87, 232, 0.055);
+}
+
+.triggerIcon {
+  width: 35px;
+  height: 35px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  border: 1px solid var(--border, #e6e2ef);
+  border-radius: 9px;
+
+  color: var(--text-secondary);
+  background: var(--surface);
+
+  cursor: pointer;
+  transition: .18s ease;
+}
+
+.triggerIcon:hover {
+  color: #6757e8;
+  border-color: #8173ed;
+  background: rgba(103, 87, 232, .055);
+}

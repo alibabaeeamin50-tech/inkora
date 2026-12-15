@@ -1,0 +1,272 @@
+
+.workspace {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 500px;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  background: var(--background);
+}
+
+/* MAIN EDITOR LAYOUT */
+
+.editorBody {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+
+  display: flex;
+
+  overflow: hidden;
+}
+
+.canvasArea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+/* SCROLLABLE CANVAS */
+
+.canvasViewport {
+  position: relative;
+
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  overflow: auto;
+
+  direction: ltr;
+
+  padding: 32px 32px 80px;
+
+  background:
+    radial-gradient(
+      rgba(120, 120, 150, .15) .8px,
+      transparent .8px
+    );
+
+  background-size: 19px 19px;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* INK MODE: THE PAGE DOES NOT CAPTURE TOUCH SCROLL */
+
+.canvasViewport[data-mode="ink"] {
+  touch-action: pan-x pan-y;
+}
+
+/* NAVIGATION MODE: JS HANDLES PANNING AND PINCH */
+
+.canvasViewport[data-mode="navigation"] {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.canvasViewport[data-mode="navigation"]:active {
+  cursor: grabbing;
+}
+
+/* PAGE COLLECTION */
+
+.pages {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 35px;
+
+  margin: 0 auto;
+  direction: rtl;
+
+  /*
+    CSS zoom scales visual size and layout together,
+    keeping the document scrollable.
+  */
+  zoom: var(--editor-zoom, 1);
+}
+
+/* SIDE SCROLL RAIL */
+
+.scrollRail {
+  position: fixed;
+
+  inset-inline-end: 5px;
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  width: 23px;
+  height: 190px;
+
+  display: grid;
+  place-items: center;
+
+  z-index: 40;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+
+  box-shadow: var(--shadow-md);
+
+  cursor: grab;
+
+  touch-action: none;
+  user-select: none;
+}
+
+.scrollRail:active {
+  cursor: grabbing;
+}
+
+.scrollRail span {
+  width: 4px;
+  height: 45px;
+
+  background: var(--brand);
+
+  border-radius: 10px;
+
+  opacity: .55;
+
+  transition: opacity .2s ease;
+}
+
+.scrollRail:hover span {
+  opacity: 1;
+}
+
+/* ADD PAGE */
+
+.addPageButton {
+  min-height: 46px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  padding: 0 21px;
+
+  color: var(--brand);
+  background: var(--surface);
+
+  border: 1px dashed var(--brand);
+  border-radius: 12px;
+
+  font-size: 11px;
+  font-weight: 650;
+
+  transition: .2s ease;
+}
+
+.addPageButton:hover {
+  background: var(--surface-soft);
+  transform: translateY(-2px);
+}
+
+.addPageButton span {
+  font-size: 20px;
+}
+
+/* LOADING / ERROR STATES */
+
+.state {
+  min-height: 100vh;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 16px;
+  padding: 30px;
+
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.state h2 {
+  color: var(--text);
+  font-size: 19px;
+}
+
+.state p {
+  font-size: 12px;
+}
+
+.state button {
+  padding: 11px 18px;
+
+  color: white;
+  background: var(--brand);
+
+  border: 0;
+  border-radius: 10px;
+
+  font-size: 11px;
+}
+
+.spinner {
+  color: var(--brand);
+
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+  .canvasViewport {
+    padding: 20px 12px 55px;
+  }
+
+  .pages {
+    gap: 22px;
+  }
+
+  .scrollRail {
+    width: 18px;
+    height: 145px;
+  }
+
+  .scrollRail span {
+    height: 36px;
+  }
+}
+
+@media (max-width: 450px) {
+  .canvasViewport {
+    padding-inline: 8px;
+  }
+}
+

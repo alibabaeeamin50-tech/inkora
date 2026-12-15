@@ -1,0 +1,25 @@
+
+.trigger {
+  width: 35px;
+  height: 35px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  color: var(--text-secondary);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  cursor: pointer;
+  transition: .18s ease;
+}
+
+.trigger:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+  background: var(--surface-soft);
+}

@@ -1,0 +1,300 @@
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 14000;
+
+  display: grid;
+  place-items: center;
+
+  padding: 12px;
+
+  background: rgba(22, 18, 45, .56);
+  backdrop-filter: blur(7px);
+}
+
+.dialog {
+  width: min(490px, 100%);
+  max-height: calc(100dvh - 24px);
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 17px;
+
+  box-shadow: 0 24px 75px rgba(20, 15, 50, .24);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 17px 19px;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon {
+  width: 41px;
+  height: 41px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--brand);
+  background: rgba(105, 92, 250, .10);
+
+  border-radius: 12px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.heading p {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.close {
+  width: 33px;
+  height: 33px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 0;
+  border-radius: 9px;
+
+  cursor: pointer;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  padding: 17px 19px;
+
+  overflow-y: auto;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field label,
+.section > strong {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  height: 37px;
+
+  padding: 0 10px;
+
+  color: var(--text);
+  background: var(--surface-soft);
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  outline: none;
+
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--brand);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.directions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.directionButton,
+.directionActive {
+  min-height: 66px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  font: inherit;
+  font-size: 10px;
+
+  cursor: pointer;
+}
+
+.directionActive {
+  color: var(--brand);
+  border-color: var(--brand);
+  background: rgba(105, 92, 250, .07);
+}
+
+.verticalPreview,
+.horizontalPreview {
+  width: 34px;
+  height: 31px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.verticalPreview {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.horizontalPreview {
+  flex-direction: row;
+  gap: 3px;
+}
+
+.verticalPreview i,
+.horizontalPreview i {
+  width: 8px;
+  height: 8px;
+
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.paletteButton,
+.paletteActive {
+  height: 29px;
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  padding: 0;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  cursor: pointer;
+}
+
+.paletteActive {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.paletteButton span,
+.paletteActive span {
+  flex: 1;
+}
+
+.selectedPalette {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  padding: 13px 18px;
+
+  border-top: 1px solid var(--border);
+}
+
+.footer button {
+  min-height: 36px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  padding: 0 14px;
+
+  border-radius: 9px;
+
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.cancel {
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.create {
+  color: white;
+  background: var(--brand);
+  border: 1px solid var(--brand);
+}
+
+.create:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 430px) {
+  .content,
+  .header {
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  .palettes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

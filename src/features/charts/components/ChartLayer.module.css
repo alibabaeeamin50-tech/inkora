@@ -1,0 +1,15 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 27;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.position {
+  position: absolute;
+  min-width: 280px;
+  min-height: 220px;
+  overflow: visible;
+  pointer-events: auto;
+}

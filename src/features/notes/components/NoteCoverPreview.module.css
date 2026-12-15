@@ -1,0 +1,152 @@
+.cover {
+  width: 100%;
+  height: 155px;
+
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  background: var(--cover-background);
+  color: var(--cover-foreground);
+
+  border-radius: 13px;
+}
+
+.cover::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  z-index: -1;
+
+  opacity: .20;
+  pointer-events: none;
+}
+
+.cover[data-pattern="ruled"]::before {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 18px,
+      currentColor 19px,
+      transparent 20px
+    );
+}
+
+.cover[data-pattern="grid"]::before {
+  background-image:
+    linear-gradient(currentColor 1px, transparent 1px),
+    linear-gradient(90deg, currentColor 1px, transparent 1px);
+
+  background-size: 19px 19px;
+}
+
+.cover[data-pattern="dots"]::before {
+  background-image:
+    radial-gradient(currentColor 1px, transparent 1.5px);
+
+  background-size: 14px 14px;
+}
+
+.cover[data-pattern="diagonal"]::before {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      currentColor 0,
+      currentColor 1px,
+      transparent 1px,
+      transparent 15px
+    );
+}
+
+.cover[data-pattern="circles"]::before {
+  background-image:
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(255,255,255,.55) 0,
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 80% 75%,
+      currentColor 0,
+      transparent 40%
+    );
+}
+
+.iconFrame {
+  width: 67px;
+  height: 67px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--cover-accent);
+
+  background: rgba(255,255,255,.68);
+
+  border: 1px solid rgba(255,255,255,.65);
+  border-radius: 21px;
+
+  box-shadow: 0 8px 24px rgba(20,20,50,.09);
+
+  backdrop-filter: blur(8px);
+}
+
+.decorLines {
+  position: absolute;
+
+  bottom: 17px;
+  inset-inline-start: 17px;
+
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.decorLines span {
+  width: 14px;
+  height: 4px;
+
+  background: var(--cover-foreground);
+
+  border-radius: 5px;
+  opacity: .32;
+}
+
+.decorLines span:first-child {
+  width: 28px;
+}
+
+.templateName {
+  position: absolute;
+
+  bottom: 14px;
+  inset-inline-end: 14px;
+
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.compact {
+  height: 75px;
+  border-radius: 10px;
+}
+
+.compact .iconFrame {
+  width: 35px;
+  height: 35px;
+
+  border-radius: 11px;
+}
+
+.compact .decorLines {
+  display: none;
+}

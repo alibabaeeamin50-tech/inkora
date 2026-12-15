@@ -1,0 +1,44 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.path,
+.selectedPath {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.selectedPath {
+  filter: drop-shadow(0 0 3px rgba(80, 65, 200, .55));
+}
+
+.glow {
+  filter: blur(4px);
+}
+
+.handles {
+  pointer-events: none;
+}
+
+.handleLine {
+  fill: none;
+  stroke: rgba(70, 75, 95, .6);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.handle {
+  fill: white;
+  stroke: #695CFA;
+  stroke-width: 2;
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.handle:active {
+  cursor: grabbing;
+}

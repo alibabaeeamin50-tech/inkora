@@ -1,0 +1,117 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mediaObject {
+  position: absolute;
+
+  min-width: 90px;
+  min-height: 64px;
+
+  overflow: visible;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: var(--shadow-sm);
+
+  pointer-events: auto;
+  touch-action: pan-x pan-y;
+}
+
+.mediaSelected {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.mediaContent {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+  background: #171828;
+  border-radius: inherit;
+}
+
+.mediaMessage {
+  width: 100%;
+  height: 100%;
+  min-height: 64px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 10px;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border-radius: inherit;
+  font-size: 9px;
+  text-align: center;
+}
+
+.dragHandle {
+  position: absolute;
+  top: -31px;
+  inset-inline-end: 0;
+  z-index: 2;
+
+  max-width: min(220px, 100%);
+  min-height: 27px;
+
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 0 7px;
+
+  color: var(--text-secondary);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 7px;
+
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.dragHandle span {
+  overflow: hidden;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resizeHandle {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  z-index: 3;
+
+  width: 23px;
+  height: 23px;
+
+  display: grid;
+  place-items: center;
+
+  color: white;
+  background: var(--brand);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+
+  cursor: nwse-resize;
+  touch-action: none;
+}

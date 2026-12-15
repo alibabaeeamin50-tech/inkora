@@ -1,0 +1,620 @@
+
+/* ========================================
+   TREE CANVAS
+======================================== */
+
+.root {
+  position: relative;
+
+  min-width: 260px;
+
+  overflow: visible;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+
+  user-select: none;
+  direction: rtl;
+  box-sizing: border-box;
+
+  isolation: isolate;
+}
+
+/* ========================================
+   CONNECTOR LINES
+======================================== */
+
+.connections {
+  position: absolute;
+  inset: 0;
+
+  z-index: 1;
+
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ========================================
+   TREE NODES
+======================================== */
+
+.node {
+  position: absolute;
+  z-index: 2;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 8px;
+
+  color: var(--tree-node-text);
+  background: var(--tree-node-bg);
+
+  border: 1.5px solid var(--tree-node-border);
+  border-radius: 11px;
+
+  box-shadow: 0 4px 13px var(--tree-shadow);
+
+  box-sizing: border-box;
+
+  transition:
+    box-shadow .16s ease,
+    border-color .16s ease,
+    transform .16s ease;
+}
+
+.node:hover {
+  box-shadow: 0 6px 19px var(--tree-shadow);
+}
+
+.nodeSelected {
+  outline: 2px solid var(--tree-accent);
+  outline-offset: 4px;
+  z-index: 5;
+}
+
+.nodeInput {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+
+  padding: 5px 4px;
+
+  color: inherit;
+  background: transparent;
+
+  border: 0;
+  outline: none;
+
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.55;
+
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  user-select: text;
+}
+
+.nodeInput::placeholder {
+  color: inherit;
+  opacity: .45;
+}
+
+/* ========================================
+   NODE COLLAPSE CONTROL
+======================================== */
+
+.collapseButton {
+  position: absolute;
+
+  left: 50%;
+  bottom: -12px;
+
+  transform: translateX(-50%);
+
+  min-width: 23px;
+  height: 23px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+
+  padding: 0 6px;
+
+  color: white;
+  background: var(--tree-accent);
+
+  border: 2px solid var(--tree-branch-bg);
+  border-radius: 999px;
+
+  font-family: inherit;
+  font-size: 8px;
+  font-weight: 800;
+
+  cursor: pointer;
+
+  box-shadow: 0 2px 7px var(--tree-shadow);
+}
+
+.collapseButton:hover {
+  filter: brightness(.93);
+}
+
+.nodeMarker {
+  position: absolute;
+
+  top: -5px;
+  inset-inline-end: -5px;
+
+  width: 9px;
+  height: 9px;
+
+  background: var(--tree-accent);
+
+  border: 2px solid var(--tree-branch-bg);
+  border-radius: 50%;
+}
+
+/* ========================================
+   BRANCH LABELS
+======================================== */
+
+.branchLabel {
+  position: absolute;
+
+  z-index: 4;
+
+  transform: translate(-50%, -50%);
+
+  width: 112px;
+  height: 23px;
+
+  padding: 2px 6px;
+
+  color: var(--tree-node-text);
+  background: var(--tree-branch-bg);
+
+  border: 1px solid var(--tree-connector);
+  border-radius: 6px;
+
+  outline: none;
+
+  font-family: inherit;
+  font-size: 8px;
+  font-weight: 650;
+
+  text-align: center;
+
+  user-select: text;
+}
+
+.branchLabel::placeholder {
+  color: var(--tree-node-text);
+  opacity: .58;
+}
+
+.branchLabel:focus {
+  border-color: var(--tree-accent);
+  box-shadow: 0 0 0 2px var(--tree-shadow);
+}
+
+/* ========================================
+   SELECTED TOOLBAR
+======================================== */
+
+.toolbar {
+  position: absolute;
+
+  top: -43px;
+  inset-inline-start: 0;
+
+  z-index: 50;
+
+  min-height: 34px;
+
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 3px 5px;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  box-shadow: var(--shadow-sm);
+}
+
+.toolbarTitle {
+  max-width: 110px;
+
+  overflow: hidden;
+
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 750;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dragHandle,
+.toolbarButton {
+  width: 28px;
+  height: 28px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 0;
+  border-radius: 7px;
+}
+
+.dragHandle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.toolbarButton {
+  cursor: pointer;
+}
+
+.toolbarButton:hover {
+  color: var(--brand);
+  background: rgba(105, 92, 250, .08);
+}
+
+.toolbarButtonActive {
+  color: var(--brand);
+  background: rgba(105, 92, 250, .12);
+}
+
+.addBranchButton {
+  min-height: 28px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 0 9px;
+
+  color: white;
+  background: var(--brand);
+
+  border: 0;
+  border-radius: 7px;
+
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 750;
+
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.addBranchButton:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* ========================================
+   THREE DOT MENU
+======================================== */
+
+.menu {
+  position: absolute;
+
+  top: -5px;
+  inset-inline-start: 0;
+
+  transform: translateY(-100%);
+
+  z-index: 70;
+
+  width: 190px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 8px;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 11px;
+
+  box-shadow: 0 12px 32px rgba(25, 20, 55, .17);
+}
+
+.menu > strong {
+  padding: 7px 8px;
+
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.menu button {
+  min-height: 34px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 9px;
+
+  color: var(--text-secondary);
+  background: transparent;
+
+  border: 0;
+  border-radius: 7px;
+
+  font-family: inherit;
+  font-size: 9px;
+
+  text-align: right;
+  cursor: pointer;
+}
+
+.menu button:hover:not(:disabled) {
+  color: var(--brand);
+  background: var(--surface-soft);
+}
+
+.menu button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.menuDivider {
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+  margin: 3px 0;
+}
+
+.menuInfo {
+  padding: 7px 8px;
+
+  color: var(--text-secondary);
+
+  border-top: 1px solid var(--border);
+  font-size: 8px;
+}
+
+/* ========================================
+   SETTINGS PANEL
+======================================== */
+
+.settingsPanel {
+  position: absolute;
+
+  top: 38px;
+  inset-inline-start: 0;
+
+  z-index: 80;
+
+  width: min(340px, calc(100vw - 36px));
+  max-height: min(520px, 75dvh);
+
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+
+  overflow-y: auto;
+
+  padding: 13px;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  box-shadow: 0 14px 40px rgba(20, 15, 50, .18);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding-bottom: 9px;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.panelHeader strong {
+  font-size: 11px;
+}
+
+.panelHeader button {
+  width: 27px;
+  height: 27px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 0;
+  border-radius: 7px;
+
+  cursor: pointer;
+}
+
+.settingField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settingField label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.settingField strong {
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.settingField input[type="range"] {
+  width: 100%;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.settingField select {
+  width: 100%;
+  height: 33px;
+
+  padding: 0 8px;
+
+  color: var(--text);
+  background: var(--surface-soft);
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 9px;
+}
+
+/* ========================================
+   20 NODE DESIGNS
+======================================== */
+
+.node[data-design="classic"] {
+  border-radius: 4px;
+}
+
+.node[data-design="rounded"] {
+  border-radius: 12px;
+}
+
+.node[data-design="pill"] {
+  border-radius: 999px;
+}
+
+.node[data-design="outline"] {
+  background: transparent;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.node[data-design="glass"] {
+  background: color-mix(
+    in srgb,
+    var(--tree-node-bg) 68%,
+    transparent
+  );
+  backdrop-filter: blur(8px);
+}
+
+.node[data-design="shadow"] {
+  box-shadow: 0 9px 24px var(--tree-shadow);
+}
+
+.node[data-design="flat"] {
+  box-shadow: none;
+}
+
+.node[data-design="gradient"] {
+  background: linear-gradient(
+    135deg,
+    var(--tree-node-bg),
+    var(--tree-branch-bg)
+  );
+}
+
+.node[data-design="double"] {
+  border: 3px double var(--tree-node-border);
+}
+
+.node[data-design="soft"] {
+  border-radius: 17px;
+}
+
+.node[data-design="sharp"] {
+  border-radius: 2px;
+}
+
+.node[data-design="minimal"] {
+  background: transparent;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.node[data-design="academic"] {
+  border-radius: 3px;
+  border-bottom-width: 3px;
+}
+
+.node[data-design="neon"] {
+  box-shadow:
+    0 0 0 2px var(--tree-shadow),
+    0 0 15px var(--tree-shadow);
+}
+
+.node[data-design="card"] {
+  border-radius: 9px;
+  box-shadow: 0 7px 19px var(--tree-shadow);
+}
+
+.node[data-design="ribbon"] {
+  border-inline-start: 5px solid var(--tree-accent);
+  border-radius: 7px;
+}
+
+.node[data-design="badge"] {
+  border-radius: 8px 8px 8px 0;
+}
+
+.node[data-design="compact"] {
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.node[data-design="elegant"] {
+  border-width: 1px;
+  border-radius: 5px;
+  box-shadow: 0 2px 7px var(--tree-shadow);
+}
+
+.node[data-design="pastel"] {
+  border-radius: 14px;
+  box-shadow: 0 3px 10px var(--tree-shadow);
+}

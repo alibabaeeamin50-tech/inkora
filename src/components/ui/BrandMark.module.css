@@ -1,0 +1,40 @@
+﻿.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.symbol {
+  width: 43px;
+  height: 43px;
+
+  display: grid;
+  place-items: center;
+
+  color: white;
+  font-size: 25px;
+  font-weight: 800;
+
+  background: linear-gradient(145deg, #7669F3, #5145D6);
+
+  border-radius: 14px;
+
+  box-shadow: 0 7px 18px rgba(102, 88, 232, .24);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.label strong {
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+
+.label span {
+  color: var(--text-secondary);
+  font-size: 10px;
+  direction: ltr;
+}

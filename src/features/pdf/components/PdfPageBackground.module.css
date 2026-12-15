@@ -1,0 +1,76 @@
+.host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: fill;
+
+  pointer-events: none;
+}
+
+.error {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  display: grid;
+  place-items: center;
+
+  padding: 20px;
+
+  color: var(--coral);
+  background: var(--surface);
+
+  font-size: 11px;
+  text-align: center;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  color: var(--text-secondary);
+  background: transparent;
+
+  pointer-events: none;
+}
+
+.loading span {
+  width: 23px;
+  height: 23px;
+
+  border: 2px solid rgba(105, 92, 250, .15);
+  border-top-color: #695CFA;
+  border-radius: 50%;
+
+  animation: pdf-loading-spin .8s linear infinite;
+}
+
+.loading small {
+  font-size: 10px;
+}
+
+@keyframes pdf-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

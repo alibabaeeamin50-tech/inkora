@@ -1,0 +1,514 @@
+
+.toolbar {
+  z-index: 20;
+
+  display: flex;
+  gap: 8px;
+
+  padding: 9px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+
+  box-shadow: var(--shadow-sm);
+}
+
+.top {
+  width: 100%;
+  flex-direction: column;
+
+  border-inline: 0;
+  border-top: 0;
+}
+
+.side {
+  align-self: stretch;
+
+  flex: 0 0 auto;
+
+  width: var(--toolbar-width, 230px);
+
+  flex-direction: column;
+  overflow-y: auto;
+
+  border-block: 0;
+  border-inline-start: 0;
+}
+
+.compact {
+  --toolbar-width: 178px;
+  --tool-padding: 4px;
+}
+
+.standard {
+  --toolbar-width: 230px;
+  --tool-padding: 6px;
+}
+
+.wide {
+  --toolbar-width: 285px;
+  --tool-padding: 8px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+}
+
+.toggleButton {
+  width: 100%;
+  min-height: 35px;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 0 9px;
+
+  color: var(--brand);
+  background: var(--surface-soft);
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.toggleButton small {
+  margin-inline-start: auto;
+
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.toggleButton > svg:last-child {
+  transition: transform .2s ease;
+}
+
+.rotated {
+  transform: rotate(180deg);
+}
+
+.toggleActive {
+  border-color: var(--focus-ring);
+}
+
+.toolList {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  padding: 3px 0;
+}
+
+.toolButton {
+  min-width: 62px;
+  min-height: 42px;
+
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+
+  padding: var(--tool-padding, 6px) 5px;
+
+  color: var(--text-secondary);
+  background: transparent;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  transition: color .18s ease, background-color .18s ease;
+}
+
+.toolButton span {
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.toolButton:hover {
+  color: var(--brand);
+  background: var(--surface-soft);
+}
+
+.active {
+  color: var(--brand);
+  background: rgba(105, 92, 250, .09);
+  border-color: transparent;
+}
+
+.check {
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 3px;
+}
+
+.settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.controlLabel,
+.colorControl {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.colorControl {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.colorControl input {
+  width: 30px;
+  height: 30px;
+
+  padding: 2px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  cursor: pointer;
+}
+
+.recentColors {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.colorList {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.colorList button {
+  width: 21px;
+  height: 21px;
+
+  padding: 0;
+
+  border: 2px solid transparent;
+  border-radius: 50%;
+
+  outline-offset: 2px;
+}
+
+.colorList button.selectedColor {
+  outline: 2px solid var(--brand);
+}
+
+.widthControl {
+  min-width: 160px;
+}
+
+.widthControl label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 7px;
+
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.widthControl strong {
+  color: var(--text);
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: var(--text-secondary);
+}
+
+.slider input {
+  flex: 1;
+  width: 90px;
+
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+/* ERASER MODES */
+
+.eraserModes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.modeButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.modeButtons button {
+  min-height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  padding: 0 10px;
+
+  color: var(--text-secondary);
+  background: var(--background);
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  font-size: 9px;
+}
+
+.modeButtons button:hover {
+  border-color: var(--brand);
+}
+
+.modeButtons button.selectedMode {
+  color: var(--brand);
+
+  background: rgba(105, 92, 250, .10);
+  border-color: var(--brand);
+}
+
+.history {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  margin-inline-start: auto;
+}
+
+.history button {
+  width: 32px;
+  height: 32px;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.history button:hover:not(:disabled) {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.history button:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+/* SIDE LAYOUT */
+
+.side .heading {
+  width: 100%;
+}
+
+.side .toolList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.side .toolButton {
+  min-width: 0;
+  width: 100%;
+}
+
+.side .settings {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 15px;
+
+  margin-top: 10px;
+  padding-top: 15px;
+
+  border-top: 1px solid var(--border);
+}
+
+.side .widthControl {
+  width: 100%;
+}
+
+.side .history {
+  margin-inline-start: 0;
+}
+
+.side .colorList {
+  gap: 7px;
+}
+
+@media (max-width: 650px) {
+  .top .toolList {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .settings {
+    gap: 9px;
+  }
+
+  .widthControl {
+    min-width: 120px;
+    flex: 1;
+  }
+
+  .side {
+    width: 70px;
+    padding: 7px;
+  }
+
+  .side .toggleButton {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .side .toggleButton span,
+  .side .toggleButton small,
+  .side .toggleButton > svg:last-child {
+    display: none;
+  }
+
+  .side .toolList {
+    grid-template-columns: 1fr;
+  }
+
+  .side .toolButton {
+    min-height: 40px;
+  }
+
+  .side .toolButton span {
+    display: none;
+  }
+
+  .side .settings {
+    overflow: hidden;
+  }
+}
+
+
+/* SHAPE RECOGNITION */
+
+.recognitionButton {
+  min-height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  padding: 0 9px;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-size: 9px;
+
+  transition: .18s ease;
+}
+
+.recognitionButton:hover {
+  border-color: var(--brand);
+}
+
+.recognitionButton strong {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.recognitionActive {
+  color: var(--mint);
+  background: rgba(40, 199, 173, .09);
+  border-color: rgba(40, 199, 173, .35);
+}
+
+
+/* AUDIO TOOLS */
+
+.audioSection {
+  width: 100%;
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+.audioButton {
+  width: 100%;
+  min-height: 36px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 10px;
+
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: .18s ease;
+}
+
+.audioButton:hover,
+.audioButtonActive {
+  color: var(--brand);
+  border-color: var(--brand);
+  background: rgba(105, 92, 250, .08);
+}
+
+.audioButton svg:last-child {
+  margin-inline-start: auto;
+  transition: transform .2s ease;
+}
+
+.audioRotated {
+  transform: rotate(180deg);
+}
+
+.top .audioSection {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toolbar button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

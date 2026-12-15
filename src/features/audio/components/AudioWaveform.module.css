@@ -1,0 +1,17 @@
+.inkoraAudioWaveform {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 38px;
+  overflow: hidden;
+}
+
+.inkoraAudioWaveform span {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 5px;
+  border-radius: 999px;
+  transition: background-color 150ms ease;
+}

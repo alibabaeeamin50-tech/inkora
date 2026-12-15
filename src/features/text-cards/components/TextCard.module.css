@@ -1,0 +1,369 @@
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  color: var(--card-text-color);
+  background: var(--card-surface);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(32, 25, 68, .07);
+  transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+.card[data-template="minimal"] {
+  border-color: transparent;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.card[data-template="outline"] {
+  border-width: 2px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.card[data-template="soft"] {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--card-border);
+}
+
+.card[data-template="top-accent"] {
+  border-top: 4px solid var(--card-accent);
+  border-radius: 5px 5px 12px 12px;
+}
+
+.card[data-template="side-accent"] {
+  border-inline-start: 4px solid var(--card-accent);
+  border-radius: 5px 12px 12px 5px;
+}
+
+.card[data-template="dashed"] {
+  border-style: dashed;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.card[data-template="quote"] {
+  border-inline-start: 4px solid var(--card-accent);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.card[data-template="underline"] {
+  border-width: 0 0 2px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.card[data-template="elevated"] {
+  border-color: transparent;
+  box-shadow: 0 8px 24px rgba(32, 25, 68, .14);
+}
+
+.card[data-template="glass"] {
+  background: color-mix(in srgb, var(--card-surface) 72%, transparent);
+  border-color: color-mix(in srgb, var(--card-border) 72%, white);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(32, 25, 68, .08);
+}
+
+.card[data-color="transparent"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.card[data-color="transparent"]:focus-within {
+  border-color: var(--card-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-accent) 18%, transparent);
+}
+
+.header {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cardLabel {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--card-accent);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dragHandle,
+.styleToggle,
+.deleteButton,
+.formatButton,
+.activeButton {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.dragHandle {
+  color: var(--card-accent);
+  background: rgba(255, 255, 255, .6);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.styleToggle,
+.formatButton {
+  color: var(--card-accent);
+  background: rgba(255, 255, 255, .62);
+}
+
+.deleteButton {
+  color: #c24d62;
+  background: rgba(255, 255, 255, .62);
+}
+
+.deleteButton:hover {
+  color: #fff;
+  background: #d65b70;
+}
+
+.styleToggle:hover,
+.formatButton:hover {
+  background: rgba(255, 255, 255, .9);
+}
+
+.activeButton {
+  color: #fff;
+  background: var(--card-accent);
+}
+
+.formatToolbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--card-border) 70%, transparent);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .48);
+}
+
+.separator {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--card-border);
+}
+
+.textColorPicker {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  color: var(--card-accent);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .62);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fontSizePicker {
+  height: 25px;
+  min-width: 62px;
+  display: flex;
+  align-items: center;
+  padding-inline: 5px;
+  color: var(--card-accent);
+  border: 1px solid var(--card-border);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .76);
+}
+
+.fontSizePicker select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.textColorPicker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.editorFrame {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  overflow: auto;
+}
+
+.editor {
+  min-width: 0;
+  flex: 1;
+}
+
+.editor :global(.ProseMirror) {
+  min-height: 100%;
+  padding: 4px 5px;
+  color: var(--card-text-color);
+  outline: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.editor :global(.ProseMirror p) {
+  margin: 0 0 6px;
+}
+
+.editor :global(.ProseMirror p.is-editor-empty:first-child::before) {
+  float: inline-start;
+  height: 0;
+  color: color-mix(in srgb, var(--card-text-color) 45%, transparent);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.editor :global(.ProseMirror ul),
+.editor :global(.ProseMirror ol) {
+  padding-inline-start: 20px;
+}
+
+.stylePanel {
+  position: absolute;
+  top: 38px;
+  inset-inline-end: 8px;
+  z-index: 20;
+  width: min(330px, calc(100% - 16px));
+  max-height: 240px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 11px;
+  border: 1px solid var(--card-border);
+  border-radius: 11px;
+  color: var(--card-text-color);
+  background: var(--surface, #fff);
+  box-shadow: 0 9px 26px rgba(24, 19, 51, .18);
+}
+
+.styleSection {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.styleSection strong {
+  font-size: 9px;
+}
+
+.templateOptions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.optionButton,
+.optionActive {
+  min-width: 0;
+  min-height: 24px;
+  overflow: hidden;
+  padding: 3px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  color: var(--card-text-color);
+  background: transparent;
+  font: inherit;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.optionActive {
+  color: #fff;
+  border-color: var(--card-accent);
+  background: var(--card-accent);
+}
+
+.colorOptions {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.colorButton,
+.colorActive {
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 16px;
+  padding: 0;
+  border: 1px solid;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.colorActive {
+  outline: 2px solid var(--card-accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 450px) {
+  .card {
+    padding: 6px;
+  }
+
+  .formatToolbar {
+    gap: 1px;
+  }
+
+  .dragHandle,
+  .styleToggle,
+  .deleteButton,
+  .formatButton,
+  .activeButton {
+    width: 23px;
+    height: 23px;
+  }
+}

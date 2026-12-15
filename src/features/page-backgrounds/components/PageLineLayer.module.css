@@ -1,0 +1,88 @@
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  overflow: hidden;
+  pointer-events: none;
+
+  --line-color: rgba(184, 178, 214, .65);
+  --line-spacing: 32px;
+  --line-thickness: 1px;
+}
+
+/* SIMPLE LINES */
+
+.solid {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--line-color) 0 var(--line-thickness),
+    transparent var(--line-thickness) var(--line-spacing)
+  );
+  background-position: 0 0;
+}
+
+/* WRITING PAPER */
+
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--line-color) 0 var(--line-thickness),
+    transparent var(--line-thickness) var(--line-spacing)
+  );
+  background-position: 0 25px;
+}
+
+.margin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 55px;
+
+  width: 1px;
+
+  background: var(--line-color);
+}
+
+/* DECORATIVE: DOUBLE */
+
+.decorative.double {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--line-spacing) - 4px),
+    var(--line-color) calc(var(--line-spacing) - 4px)
+      calc(var(--line-spacing) - 3px),
+    transparent calc(var(--line-spacing) - 3px)
+      calc(var(--line-spacing) - 1px),
+    var(--line-color) calc(var(--line-spacing) - 1px)
+      var(--line-spacing)
+  );
+}
+
+/* DECORATIVE: DOTTED */
+
+.decorative.dotted {
+  background-image: radial-gradient(
+    circle,
+    var(--line-color) 1px,
+    transparent 1.5px
+  );
+
+  background-size: 8px var(--line-spacing);
+  background-position: 0 0;
+}
+
+/* DECORATIVE: DASHED */
+
+.decorative.dashed {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--line-color) 0 8px,
+    transparent 8px 14px
+  );
+
+  background-size: 100% var(--line-spacing);
+  background-repeat: repeat-y;
+  background-position: 0 0;
+}

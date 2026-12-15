@@ -1,0 +1,18 @@
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  /* Icons can extend beyond the original page into the scroll margins. */
+  overflow: visible;
+  pointer-events: none;
+}
+
+.icon {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+  overflow: visible;
+}

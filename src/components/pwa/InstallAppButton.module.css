@@ -1,0 +1,71 @@
+.installRoot {
+  position: fixed;
+  inset-inline-end: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 10000;
+}
+
+.installButton {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--brand);
+  box-shadow: var(--shadow-brand);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.installButton:hover {
+  background: var(--brand-dark);
+}
+
+.installPanel {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 10px);
+  width: min(300px, calc(100vw - 32px));
+  padding: 17px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.installPanel h2 {
+  margin: 0 30px 8px 0;
+  font-size: 14px;
+}
+
+.installPanel p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.closeButton {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+}
+
+@media (max-width: 480px) {
+  .installRoot {
+    inset-inline-end: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}

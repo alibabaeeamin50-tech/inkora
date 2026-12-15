@@ -1,0 +1,105 @@
+﻿:root {
+  color-scheme: light;
+
+  font-family: "Vazirmatn Variable", sans-serif;
+
+  /* Primary identity */
+  --brand: #695CFA;
+  --brand-dark: #5144DE;
+  --brand-light: #988EFF;
+
+  /* Vibrant accents */
+  --mint: #28C7AD;
+  --coral: #FF6F61;
+  --orange: #FF9F43;
+  --pink: #ED6EA7;
+  --yellow: #F7C948;
+  --blue: #4D8DF7;
+  --cyan: #31C5E8;
+  --lime: #A8D94B;
+
+  /* Light surfaces */
+  --background: #F8F8FC;
+  --surface: #FFFFFF;
+  --surface-soft: #F0EFFB;
+  --surface-hover: #EAE8FA;
+
+  /* Typography */
+  --text: #25243B;
+  --text-secondary: #85849C;
+  --text-inverse: #FFFFFF;
+
+  /* Structure */
+  --border: #EAE8F2;
+  --divider: #EFEDF5;
+
+  /* Sidebar and branding */
+  --navy: #20213D;
+
+  /* Interaction */
+  --focus-ring: rgba(105, 92, 250, .20);
+
+  /* Shadows */
+  --shadow-sm:
+    0 3px 14px rgba(37, 36, 59, .045);
+
+  --shadow-md:
+    0 12px 35px rgba(37, 36, 59, .07);
+
+  --shadow-brand:
+    0 9px 24px rgba(105, 92, 250, .22);
+
+  /* Layout */
+  --radius-xs: 7px;
+  --radius-sm: 10px;
+  --radius-md: 15px;
+  --radius-lg: 21px;
+  --radius-xl: 27px;
+
+  --sidebar-width: 258px;
+  --topbar-height: 76px;
+}
+
+/* DARK THEME */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #131421;
+  --surface: #1D1F30;
+  --surface-soft: #25273C;
+  --surface-hover: #30324B;
+
+  --brand: #9489FF;
+  --brand-dark: #7A6EFA;
+  --brand-light: #B5AEFF;
+
+  --mint: #42D6BC;
+  --coral: #FF8177;
+  --orange: #FFAD60;
+  --pink: #F28AB8;
+  --yellow: #F5D16B;
+  --blue: #78A8FF;
+  --cyan: #53D5EB;
+  --lime: #B8E56B;
+
+  --text: #F1F0FC;
+  --text-secondary: #AAA8C2;
+  --text-inverse: #171828;
+
+  --border: #33354D;
+  --divider: #303249;
+
+  --navy: #17182B;
+
+  --focus-ring: rgba(148, 137, 255, .26);
+
+  --shadow-sm:
+    0 3px 14px rgba(0, 0, 0, .14);
+
+  --shadow-md:
+    0 12px 35px rgba(0, 0, 0, .22);
+
+  --shadow-brand:
+    0 9px 24px rgba(105, 92, 250, .18);
+}

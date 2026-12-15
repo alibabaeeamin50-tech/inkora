@@ -1,0 +1,325 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px;
+  border: 1px solid var(--border, #e8e4f0);
+  border-radius: 16px;
+  background: var(--surface-soft, #faf9fc);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.micIcon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #7165de;
+  background: rgba(113, 101, 222, .11);
+}
+
+.heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.heading strong {
+  font-size: 12px;
+}
+
+.heading small {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.status {
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface-muted, #f0eef6);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.statusRecording {
+  color: #d34b60;
+  background: rgba(220, 75, 96, .1);
+}
+
+.statusReady {
+  color: #238a6e;
+  background: rgba(35, 138, 110, .1);
+}
+
+.recorderBody {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.timer {
+  font-size: 29px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.controls button {
+  min-height: 37px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.controls button:active {
+  transform: scale(.97);
+}
+
+.controls button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.primaryButton {
+  color: #fff;
+  background: #7064df;
+}
+
+.pauseButton {
+  color: #5549a5;
+  background: #eeebff;
+}
+
+.stopButton {
+  color: #fff;
+  background: #e16c73;
+}
+
+.deleteButton {
+  color: #d55361;
+  background: rgba(213, 83, 97, .1);
+}
+
+.previewAudio {
+  width: 100%;
+  height: 35px;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  color: #c64b5b;
+  background: rgba(220, 75, 96, .09);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+@media (max-width: 430px) {
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .controls button {
+    flex: 1;
+  }
+}
+
+/* FLOATING MINI RECORDER */
+
+.miniDock {
+  position: fixed;
+  right: 252px;
+  bottom: 18px;
+  z-index: 12020;
+
+  width: min(340px, calc(100vw - 275px));
+
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+
+  padding: 12px;
+
+  border: 1px solid rgba(112, 100, 223, .25);
+  border-radius: 14px;
+
+  color: var(--text-primary, #302b48);
+  background: rgba(255, 255, 255, .97);
+
+  box-shadow: 0 12px 40px rgba(30, 25, 70, .2);
+
+  backdrop-filter: blur(15px);
+  pointer-events: auto;
+}
+
+.miniHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.miniStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+}
+
+.miniTimer {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.miniHeader > button {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: var(--surface-muted, #f1eff7);
+  cursor: pointer;
+}
+
+.liveDot,
+.stillDot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.liveDot {
+  background: #e15e70;
+  box-shadow: 0 0 0 4px rgba(225, 94, 112, .12);
+  animation: audioPulse 1.3s infinite;
+}
+
+.stillDot {
+  background: #786ce5;
+}
+
+@keyframes audioPulse {
+  50% {
+    opacity: .35;
+  }
+}
+
+.miniControls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.miniControls button {
+  min-height: 33px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.miniControls button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.miniPrimary {
+  color: white;
+  background: #7064df;
+}
+
+.miniPause {
+  color: #5549a5;
+  background: #eeebff;
+}
+
+.miniStop {
+  color: white;
+  background: #e16c73;
+}
+
+.miniDelete {
+  color: #d55361;
+  background: rgba(213, 83, 97, .1);
+}
+
+.miniAudio {
+  width: 100%;
+  height: 30px;
+}
+
+.miniError {
+  color: #c64b5b;
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.closeButton {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: var(--surface-muted, #f1eff7);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: var(--brand);
+}
+
+@media (max-width: 650px) {
+  .miniDock {
+    right: 10px;
+    bottom: 12px;
+    width: calc(100vw - 20px);
+  }
+}
