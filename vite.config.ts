@@ -1,9 +1,10 @@
-﻿
-import { defineConfig } from "vite";
+﻿import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  base: "/inkora/",
+
   plugins: [
     react(),
 
@@ -18,7 +19,10 @@ export default defineConfig({
       ],
 
       manifest: {
-        id: "/",
+        id: "/inkora/",
+        start_url: "/inkora/",
+        scope: "/inkora/",
+
         name: "INKORA - Intelligent Workspace",
         short_name: "INKORA",
         description: "فضای یکپارچه یادداشت برداری و ویرایش اسناد",
@@ -34,25 +38,25 @@ export default defineConfig({
 
         icons: [
           {
-            src: "/inkora-icon-192.png",
+            src: "inkora-icon-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any"
           },
           {
-            src: "/inkora-icon-512.png",
+            src: "inkora-icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any"
           },
           {
-            src: "/inkora-icon-maskable-512.png",
+            src: "inkora-icon-maskable-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable"
           },
           {
-            src: "/inkora-icon.svg",
+            src: "inkora-icon.svg",
             sizes: "any",
             type: "image/svg+xml",
             purpose: "any"
@@ -61,23 +65,23 @@ export default defineConfig({
       },
 
       workbox: {
-  navigateFallback: "/index.html",
+        navigateFallback: "index.html",
 
-  globPatterns: [
-    "**/*.{js,css,html,svg,png,woff,woff2,ico}"
-  ],
+        globPatterns: [
+          "**/*.{js,css,html,svg,png,woff,woff2,ico}"
+        ],
 
-  maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
 
-  cleanupOutdatedCaches: true
-}
+        cleanupOutdatedCaches: true
+      }
     })
   ],
 
   server: {
-  host: "0.0.0.0",
-  allowedHosts: [
-    ".trycloudflare.com"
-  ]
-}
+    host: "0.0.0.0",
+    allowedHosts: [
+      ".trycloudflare.com"
+    ]
+  }
 });
