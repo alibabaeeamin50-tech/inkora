@@ -75,7 +75,8 @@ function createDocument(): DocumentModel {
           {
             ...elementBase("shape-1"),
             type: "shape",
-            shapeKind: "rectangle",
+            shapeKind: "gear-8",
+            designId: "neon",
             fill: "transparent",
             stroke: "#222",
             strokeWidth: 2
@@ -245,6 +246,55 @@ async function createTransferFile(): Promise<File> {
   return new File([archive], "shared-note.inkora");
 }
 
+function createPptxDocument(): DocumentModel {
+  return {
+    id: "original-presentation",
+    kind: "pptx",
+    title: "Presentation",
+    schemaVersion: 1,
+    createdAt: 1,
+    updatedAt: 2,
+    source: {
+      attachmentId: "presentation-attachment",
+      fileName: "presentation.pptx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      pageCount: 2
+    },
+    pages: [
+      {
+        id: "slide-1",
+        pageNumber: 1,
+        pptxSlideIndex: 0,
+        background: { type: "plain", color: "#fff" },
+        elements: []
+      },
+      {
+        id: "slide-2",
+        pageNumber: 2,
+        pptxSlideIndex: 1,
+        background: { type: "plain", color: "#fff" },
+        elements: []
+      }
+    ]
+  };
+}
+
+function createPptxAttachment(): MediaBlobRecord {
+  return {
+    id: "presentation-attachment",
+    documentId: "original-presentation",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    fileName: "presentation.pptx",
+    blob: new Blob(["presentation"], {
+      type:
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }),
+    createdAt: 3
+  };
+}
+
 describe("document transfer archive", () => {
   it("round-trips the document and remaps all attachment references", async () => {
     const file = await createTransferFile();
@@ -271,6 +321,15 @@ describe("document transfer archive", () => {
     );
     expect(diagram?.type === "diagram" && diagram.nodes[0]?.collapsed)
       .toBe(true);
+
+    const shape = page.elements.find(
+      (element) => element.type === "shape"
+    );
+    expect(shape).toMatchObject({
+      type: "shape",
+      shapeKind: "gear-8",
+      designId: "neon"
+    });
 
     const taskList = page.elements.find(
       (element) => element.type === "task-list"
@@ -316,6 +375,21 @@ describe("document transfer archive", () => {
       expect(media.linkCode).toBe("1234567890");
       expect(media.linkedElementIds).toEqual(["stroke-1"]);
     }
+  });
+
+  it("preserves the presentation type and slide indexes", async () => {
+    const archive = await buildDocumentArchive(
+      createPptxDocument(),
+      [createPptxAttachment()]
+    );
+    const imported = await readDocumentArchive(
+      new File([archive], "presentation.inkora")
+    );
+
+    expect(imported.document.kind).toBe("pptx");
+    expect(
+      imported.document.pages.map((page) => page.pptxSlideIndex)
+    ).toEqual([0, 1]);
   });
 
   it("creates a fresh document and attachment identity for each import", async () => {

@@ -25,6 +25,7 @@ interface RoadmapCreatorDialogProps {
   pages: Pick<DocumentPage, "id" | "pageNumber" | "elements">[];
   initialPageId?: string;
   initialSourceElementId?: string;
+  initialElement?: RoadmapElement;
   onClose: () => void;
   onCreate: (pageId: string, roadmap: RoadmapElement) => void;
 }
@@ -84,6 +85,7 @@ export function RoadmapCreatorDialog({
   pages,
   initialPageId,
   initialSourceElementId,
+  initialElement,
   onClose,
   onCreate
 }: RoadmapCreatorDialogProps) {
@@ -109,19 +111,33 @@ export function RoadmapCreatorDialog({
   const defaultTargetId = endpoints.find(
     (element) => element.id !== defaultSourceId
   )?.id;
+  const initialSourceId = endpoints.some(
+    (element) => element.id === initialElement?.sourceElementId
+  )
+    ? initialElement?.sourceElementId
+    : defaultSourceId;
+  const initialTargetId = endpoints.some(
+    (element) => element.id === initialElement?.targetElementId
+  )
+    ? initialElement?.targetElementId
+    : defaultTargetId;
   const [sourceElementId, setSourceElementId] =
-    useState(defaultSourceId ?? "");
+    useState(initialSourceId ?? "");
   const [targetElementId, setTargetElementId] =
-    useState(defaultTargetId ?? "");
+    useState(initialTargetId ?? "");
   const [designId, setDesignId] =
-    useState<RoadmapElement["designId"]>("classic");
+    useState<RoadmapElement["designId"]>(
+      initialElement?.designId ?? "classic"
+    );
   const [colorId, setColorId] =
-    useState<RoadmapElement["colorId"]>("violet");
+    useState<RoadmapElement["colorId"]>(
+      initialElement?.colorId ?? "violet"
+    );
   const [control1, setControl1] = useState(
-    getRoadmapDefaults().control1
+    initialElement?.control1 ?? getRoadmapDefaults().control1
   );
   const [control2, setControl2] = useState(
-    getRoadmapDefaults().control2
+    initialElement?.control2 ?? getRoadmapDefaults().control2
   );
   const [error, setError] = useState<string | null>(null);
   const dragRef = useRef<{
@@ -205,7 +221,20 @@ export function RoadmapCreatorDialog({
         colorId,
         { control1, control2 }
       );
-      onCreate(page.id, roadmap);
+      onCreate(
+        page.id,
+        initialElement
+          ? {
+              ...initialElement,
+              sourceElementId,
+              targetElementId,
+              designId,
+              colorId,
+              control1,
+              control2
+            }
+          : roadmap
+      );
       onClose();
     } catch (createError) {
       setError(
@@ -241,7 +270,9 @@ export function RoadmapCreatorDialog({
           <div className={styles.heading}>
             <span className={styles.icon}><GitBranch size={20} /></span>
             <div>
-              <h2 id="roadmap-dialog-title">ساخت نقشه راه</h2>
+              <h2 id="roadmap-dialog-title">
+                {initialElement ? "ویرایش نقشه راه" : "ساخت نقشه راه"}
+              </h2>
               <p>دو جزء در یک صفحه را وصل کن و با کشیدن دستگیره‌ها مسیر را شکل بده.</p>
             </div>
           </div>
@@ -254,7 +285,11 @@ export function RoadmapCreatorDialog({
           <div className={styles.endpointFields}>
             <label className={styles.field}>
               <span>صفحه</span>
-              <select value={pageId} onChange={(event) => handlePageChange(event.target.value)}>
+              <select
+                value={pageId}
+                disabled={Boolean(initialElement)}
+                onChange={(event) => handlePageChange(event.target.value)}
+              >
                 {pages.map((item) => (
                   <option key={item.id} value={item.id}>
                     صفحه {item.pageNumber.toLocaleString("fa-IR")}
@@ -377,7 +412,7 @@ export function RoadmapCreatorDialog({
             disabled={!hasTwoEndpoints}
           >
             <GitBranch size={16} />
-            ایجاد مسیر
+            {initialElement ? "ذخیره تغییرها" : "ایجاد مسیر"}
           </button>
         </footer>
       </section>

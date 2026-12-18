@@ -5,9 +5,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useEffect,
   type CSSProperties,
   type ChangeEvent,
   type PointerEvent as ReactPointerEvent,
+  type UIEvent,
   type WheelEvent as ReactWheelEvent
 } from "react";
 
@@ -70,14 +72,13 @@ import {
   saveVisualAttachment
 } from "../../media/services/mediaStorageService";
 
+import { rasterizePdfPages } from "../../pdf/services/pdfPageRasterizer";
+
 import {
   AudioToolsDialog
 } from "../../audio/components/AudioToolsDialog";
 
-import { PageBackgroundControl } from
-  "../../page-backgrounds/components/PageBackgroundControl";
-
-import { LoaderCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, LoaderCircle, Trash2, X } from "lucide-react";
 import { Toaster, toast } from "sonner";
 
 import type {
@@ -98,6 +99,8 @@ import type {
   DocumentElement
 } from "../../documents/models/element.types";
 
+import type { DocumentPage } from "../../documents/models/document.types";
+
 import { nanoid } from "nanoid";
 
 import type {
@@ -113,6 +116,9 @@ import {
   TextCardCreatorDialog
 } from "../../text-cards/components/TextCardCreatorDialog";
 
+import {
+  ShapeCreatorDialog
+} from "../../shapes/components/ShapeCreatorDialog";
 
 
 import {
@@ -142,6 +148,41 @@ import { EditorToolbar } from "./EditorToolbar";
 import { PageSurface } from "./PageSurface";
 
 import styles from "./EditorWorkspace.module.css";
+
+function PageThumbnail({ page }: { page: DocumentPage }) {
+  return (
+    <svg className={styles.pageThumbnail} viewBox="0 0 794 1123" aria-hidden="true">
+      <rect width="794" height="1123" fill={page.background.color || "#fff"} />
+      {page.pdfPageIndex !== undefined && <g fill="#72758a" opacity=".55"><rect x="90" y="100" width="614" height="9" rx="4" /><rect x="120" y="135" width="554" height="5" rx="2" /><rect x="120" y="155" width="554" height="5" rx="2" /><rect x="120" y="175" width="500" height="5" rx="2" /><text x="397" y="1080" textAnchor="middle" fontSize="25">PDF</text></g>}
+      {page.elements.filter((element) => !element.hidden).slice(0, 60).map((element) => {
+        const x = element.position.x;
+        const y = element.position.y;
+        const width = Math.max(12, Math.min(794 - x, element.size.width));
+        const height = Math.max(8, Math.min(1123 - y, element.size.height));
+        if (element.type === "text") {
+          const bars = Math.max(1, Math.min(5, Math.ceil(element.text.length / 28)));
+          return <g key={element.id} opacity=".8">{Array.from({ length: bars }, (_, index) => <rect key={index} x={x + width * (index === 0 ? .08 : .2)} y={y + 6 + index * 12} width={width * (index === 0 ? .82 : .68)} height="4" rx="2" fill={element.color} />)}</g>;
+        }
+        if (element.type === "stroke") return element.points.length > 1 ? <line key={element.id} x1={x + element.points[0].x} y1={y + element.points[0].y} x2={x + element.points[element.points.length - 1].x} y2={y + element.points[element.points.length - 1].y} stroke={element.style.color} strokeWidth={Math.max(3, element.style.width)} /> : null;
+        const fill = element.type === "sticky-note" ? element.background : element.type === "shape" ? element.fill : element.type === "media" ? "#9b8cff66" : "#7b849866";
+        return <rect key={element.id} x={x} y={y} width={width} height={height} rx="10" fill={fill} stroke={element.type === "shape" ? element.stroke : "#85879c"} strokeWidth="3" opacity=".8" />;
+      })}
+    </svg>
+  );
+}
+
+function PageNavigator({ pages, selectedPageId, onSelect, onMove, onDelete, onClose }: {
+  pages: DocumentPage[]; selectedPageId: string; onSelect: (id: string) => void;
+  onMove: (id: string, index: number) => void; onDelete: (id: string) => void; onClose: () => void;
+}) {
+  return <aside className={styles.pageNavigator} dir="rtl">
+    <header><div><strong>صفحه‌های سند</strong><small>{pages.length.toLocaleString("fa-IR")} صفحه</small></div><button type="button" onClick={onClose} aria-label="بستن نوار صفحات"><X size={17} /></button></header>
+    <div className={styles.pageNavigatorList}>{pages.map((page, index) => <article className={page.id === selectedPageId ? styles.pageNavItemActive : styles.pageNavItem} key={page.id}>
+      <button type="button" className={styles.pageNavSelect} onClick={() => onSelect(page.id)}><PageThumbnail page={page} /><span><FileText size={13} />صفحهٔ {page.pageNumber.toLocaleString("fa-IR")}</span></button>
+      <div className={styles.pageNavActions}><button type="button" disabled={index === 0} onClick={() => onMove(page.id, index - 1)} title="انتقال به بالا" aria-label="انتقال صفحه به بالا"><ArrowUp size={14} /></button><button type="button" disabled={index === pages.length - 1} onClick={() => onMove(page.id, index + 1)} title="انتقال به پایین" aria-label="انتقال صفحه به پایین"><ArrowDown size={14} /></button><button type="button" disabled={pages.length <= 1} onClick={() => onDelete(page.id)} title="حذف صفحه" aria-label="حذف صفحه"><Trash2 size={14} /></button></div>
+    </article>)}</div>
+  </aside>;
+}
 
 interface EditorWorkspaceProps {
   documentId: string;
@@ -205,6 +246,10 @@ export function EditorWorkspace({
       requestId: number;
     } | null>(null);
   const elementNavigationRequestIdRef = useRef(0);
+  const [pageNavigatorOpen, setPageNavigatorOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenControlsOpen, setFullscreenControlsOpen] = useState(false);
+  const [selectedNavigatorPageId, setSelectedNavigatorPageId] = useState("");
 
     const [iconPickerOpen, setIconPickerOpen] =
   useState(false);
@@ -227,10 +272,17 @@ export function EditorWorkspace({
   const [chartCreatorOpen, setChartCreatorOpen] =
     useState(false);
 
+    const [shapeCreatorOpen, setShapeCreatorOpen] =
+      useState(false);
+
   const [roadmapCreatorOpen, setRoadmapCreatorOpen] =
     useState(false);
   const [roadmapCreatorSelection, setRoadmapCreatorSelection] =
     useState<{ pageId: string; sourceElementId: string } | null>(null);
+  const [editingElement, setEditingElement] = useState<{
+    pageId: string;
+    element: DocumentElement;
+  } | null>(null);
 
   const openRoadmapCreator = (
     pageId?: string,
@@ -468,11 +520,6 @@ export function EditorWorkspace({
     center: null
   });
 
-  const railDragRef = useRef<{
-    pointerId: number;
-    y: number;
-  } | null>(null);
-
   // ----------------------------------------
   // ACTIVE STYLE
   // ----------------------------------------
@@ -627,8 +674,6 @@ export function EditorWorkspace({
         center: null
       };
 
-      railDragRef.current = null;
-
       persistPreferences({
         interactionMode: mode
       });
@@ -768,84 +813,6 @@ export function EditorWorkspace({
       );
     } catch {
       // Capture already released.
-    }
-  };
-
-  // ----------------------------------------
-  // SIDE SCROLL RAIL
-  // ----------------------------------------
-
-  const handleRailPointerDown = (
-    event: ReactPointerEvent<HTMLDivElement>
-  ) => {
-    if (
-      preferences.interactionMode !== "ink"
-    ) {
-      return;
-    }
-
-    if (
-      event.pointerType === "mouse" &&
-      event.button !== 0
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-
-    event.currentTarget.setPointerCapture(
-      event.pointerId
-    );
-
-    railDragRef.current = {
-      pointerId: event.pointerId,
-      y: event.clientY
-    };
-  };
-
-  const handleRailPointerMove = (
-    event: ReactPointerEvent<HTMLDivElement>
-  ) => {
-    const previous = railDragRef.current;
-
-    if (
-      !previous ||
-      previous.pointerId !== event.pointerId
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-
-    const deltaY =
-      event.clientY - previous.y;
-
-    if (viewportRef.current) {
-      viewportRef.current.scrollTop -= deltaY;
-    }
-
-    railDragRef.current = {
-      ...previous,
-      y: event.clientY
-    };
-  };
-
-  const handleRailPointerUp = (
-    event: ReactPointerEvent<HTMLDivElement>
-  ) => {
-    if (
-      railDragRef.current?.pointerId ===
-      event.pointerId
-    ) {
-      railDragRef.current = null;
-    }
-
-    try {
-      event.currentTarget.releasePointerCapture(
-        event.pointerId
-      );
-    } catch {
-      // Already released.
     }
   };
 
@@ -1132,6 +1099,14 @@ const handleUpdateElement = useCallback(
   );
 
 
+  const documentPagesKey = editor.document?.pages.map((page) => page.id).join("|") ?? "";
+  useEffect(() => {
+    const pages = editor.document?.pages ?? [];
+    if (!pages.some((page) => page.id === selectedNavigatorPageId)) {
+      setSelectedNavigatorPageId(pages[0]?.id ?? "");
+    }
+  }, [editor.document?.id, documentPagesKey, selectedNavigatorPageId]);
+
   // ----------------------------------------
   // LOADING
   // ----------------------------------------
@@ -1178,6 +1153,66 @@ const handleUpdateElement = useCallback(
 
   const document = editor.document;
 
+  const saveCreatorElement = (
+    pageId: string,
+    element: DocumentElement
+  ) => {
+    const activeEdit =
+      editingElement?.pageId === pageId &&
+      editingElement.element.id === element.id
+        ? editingElement
+        : null;
+
+    if (activeEdit) {
+      editor.updateElement(pageId, element.id, element);
+      setEditingElement(null);
+      return;
+    }
+
+    const targetPage = document.pages.find(
+      (page) => page.id === pageId
+    );
+    if (!targetPage) return;
+
+    const zIndex =
+      Math.max(0, ...targetPage.elements.map((item) => item.zIndex)) + 1;
+    editor.addElement(pageId, { ...element, zIndex });
+  };
+
+  const handleOpenElementEditor = (
+    pageId: string,
+    element: DocumentElement
+  ) => {
+    setEditingElement({ pageId, element });
+    switch (element.type) {
+      case "shape":
+        setShapeCreatorOpen(true);
+        break;
+      case "table":
+        if (element.isWeeklyPlanner) setWeeklyPlannerOpen(true);
+        else setTableCreatorOpen(true);
+        break;
+      case "diagram":
+        setTreeDiagramCreatorOpen(true);
+        break;
+      case "timeline":
+        setTimelineCreatorOpen(true);
+        break;
+      case "chart":
+        setChartCreatorOpen(true);
+        break;
+      case "roadmap":
+        setRoadmapCreatorOpen(true);
+        break;
+      case "text-card":
+        setTextCardCreatorOpen(true);
+        break;
+      case "icon":
+        setIconPickerOpen(true);
+        break;
+    }
+  };
+
 
  
 
@@ -1185,9 +1220,26 @@ const handleUpdateElement = useCallback(
   const handleIconSelection = (
   selection: IconPickerSelection
 ) => {
-  const targetPage = document.pages[0];
+    const currentEdit =
+      editingElement?.element.type === "icon"
+        ? editingElement
+        : null;
+    const targetPage = document.pages.find(
+      (page) =>
+        page.id === (currentEdit?.pageId ?? document.pages[0]?.id)
+    );
 
   if (!targetPage) return;
+
+    if (currentEdit?.element.type === "icon") {
+      editor.updateElement(targetPage.id, currentEdit.element.id, {
+        ...currentEdit.element,
+        ...selection
+      });
+      setEditingElement(null);
+      setIconPickerOpen(false);
+      return;
+    }
 
   const iconSize = 66;
 
@@ -1229,6 +1281,13 @@ const handleUpdateElement = useCallback(
   setIconPickerOpen(false);
 };
 
+const handleCreateShape = (
+  pageId: string,
+  shape: Extract<DocumentElement, { type: "shape" }>
+) => {
+  saveCreatorElement(pageId, shape);
+};
+
 // ----------------------------------------
 // CREATE TABLE
 // ----------------------------------------
@@ -1237,61 +1296,14 @@ const handleCreateTable = (
   pageId: string,
   table: TableElementModel
 ) => {
-  const currentDocument = editor.document;
-
-  if (!currentDocument) return;
-
-  const targetPage = currentDocument.pages.find(
-    (page) => page.id === pageId
-  );
-
-  if (!targetPage) return;
-
-  const nextZIndex =
-    Math.max(
-      0,
-      ...targetPage.elements.map(
-        (element) => element.zIndex
-      )
-    ) + 1;
-
-  const nextTable: TableElementModel = {
-    ...table,
-    zIndex: nextZIndex
-  };
-
-  editor.addElement(
-    pageId,
-    nextTable
-  );
+  saveCreatorElement(pageId, table);
 };
 
 const handleCreateTextCard = (
   pageId: string,
   textCard: TextCardElement
 ) => {
-  const currentDocument = editor.document;
-
-  if (!currentDocument) return;
-
-  const targetPage = currentDocument.pages.find(
-    (page) => page.id === pageId
-  );
-
-  if (!targetPage) return;
-
-  const nextZIndex =
-    Math.max(
-      0,
-      ...targetPage.elements.map(
-        (element) => element.zIndex
-      )
-    ) + 1;
-
-  editor.addElement(pageId, {
-    ...textCard,
-    zIndex: nextZIndex
-  });
+  saveCreatorElement(pageId, textCard);
 };
 
 
@@ -1303,81 +1315,21 @@ const handleCreateTreeDiagram = (
   pageId: string,
   diagram: DiagramElement
 ) => {
-  const currentDocument = editor.document;
-
-  if (!currentDocument) return;
-
-  const targetPage = currentDocument.pages.find(
-    (page) => page.id === pageId
-  );
-
-  if (!targetPage) return;
-
-  const nextZIndex =
-    Math.max(
-      0,
-      ...targetPage.elements.map(
-        (element) => element.zIndex
-      )
-    ) + 1;
-
-  const nextDiagram: DiagramElement = {
-    ...diagram,
-    zIndex: nextZIndex
-  };
-
-  editor.addElement(
-    pageId,
-    nextDiagram
-  );
+  saveCreatorElement(pageId, diagram);
 };
 
 const handleCreateTimeline = (
   pageId: string,
   timeline: TimelineElement
 ) => {
-  const currentDocument = editor.document;
-  if (!currentDocument) return;
-
-  const targetPage = currentDocument.pages.find(
-    (page) => page.id === pageId
-  );
-  if (!targetPage) return;
-
-  const nextZIndex =
-    Math.max(
-      0,
-      ...targetPage.elements.map((element) => element.zIndex)
-    ) + 1;
-
-  editor.addElement(pageId, {
-    ...timeline,
-    zIndex: nextZIndex
-  });
+  saveCreatorElement(pageId, timeline);
 };
 
 const handleCreateChart = (
   pageId: string,
   chart: ChartElement
 ) => {
-  const currentDocument = editor.document;
-  if (!currentDocument) return;
-
-  const targetPage = currentDocument.pages.find(
-    (page) => page.id === pageId
-  );
-  if (!targetPage) return;
-
-  const nextZIndex =
-    Math.max(
-      0,
-      ...targetPage.elements.map((element) => element.zIndex)
-    ) + 1;
-
-  editor.addElement(pageId, {
-    ...chart,
-    zIndex: nextZIndex
-  });
+  saveCreatorElement(pageId, chart);
 };
 
 const handleCreateRoadmap = (
@@ -1403,11 +1355,7 @@ const handleCreateRoadmap = (
     return;
   }
 
-  editor.addElement(pageId, {
-    ...roadmap,
-    zIndex:
-      Math.max(0, ...targetPage.elements.map((element) => element.zIndex)) + 1
-  });
+  saveCreatorElement(pageId, roadmap);
 };
 
   const getVisiblePage = () => {
@@ -1550,6 +1498,67 @@ const handleCreateRoadmap = (
       }
   };
 
+  const handleAppendPdf = async (file: File) => {
+    const currentDocument = editor.document;
+    if (!currentDocument) return;
+    try {
+      toast.info("صفحه‌های PDF در حال آماده‌سازی هستند…");
+      const pageImages = await rasterizePdfPages(file);
+      const appendedPages: DocumentPage[] = [];
+      for (const [index, pageFile] of pageImages.entries()) {
+        const { attachment } = await saveVisualAttachment(currentDocument.id, pageFile);
+        const media: MediaElement = {
+          id: nanoid(), type: "media", mediaType: "image", attachmentId: attachment.id,
+          title: `${file.name} · صفحه ${index + 1}`,
+          position: { x: 0, y: 0 }, size: { width: 794, height: 1123 }, rotation: 0, zIndex: 0, locked: true
+        };
+        appendedPages.push({
+          id: nanoid(), pageNumber: currentDocument.pages.length + index + 1,
+          background: { type: "plain", color: "#FFFFFF" }, elements: [media]
+        });
+      }
+      editor.appendPages(appendedPages);
+      setSelectedNavigatorPageId(appendedPages[0]?.id ?? "");
+      setPageNavigatorOpen(true);
+      window.setTimeout(() => {
+        const target = Array.from(window.document.querySelectorAll<HTMLElement>("[data-page-id]")).find((item) => item.dataset.pageId === appendedPages[0]?.id);
+        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+      toast.success(`${appendedPages.length.toLocaleString("fa-IR")} صفحه به انتهای سند افزوده شد.`);
+    } catch (error) {
+      console.error("Appending PDF pages failed:", error);
+      toast.error(error instanceof Error ? error.message : "افزودن PDF ناموفق بود.");
+    }
+  };
+
+  const selectNavigatorPage = (pageId: string) => {
+    setSelectedNavigatorPageId(pageId);
+    const target = Array.from(window.document.querySelectorAll<HTMLElement>("[data-page-id]")).find((item) => item.dataset.pageId === pageId);
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const deleteNavigatorPage = (pageId: string) => {
+    const currentDocument = editor.document;
+    if (!currentDocument || currentDocument.pages.length <= 1) return;
+    const index = currentDocument.pages.findIndex((page) => page.id === pageId);
+    if (!window.confirm(`صفحهٔ ${index + 1} حذف شود؟`)) return;
+    const nextPageId = currentDocument.pages[Math.min(index + 1, currentDocument.pages.length - 1)]?.id;
+    if (editor.deletePage(pageId)) {
+      setSelectedNavigatorPageId(nextPageId === pageId ? currentDocument.pages[index - 1]?.id ?? "" : nextPageId ?? "");
+      toast.success("صفحه حذف شد.");
+    }
+  };
+
+  const syncSelectedPage = (event: UIEvent<HTMLElement>) => {
+    const viewportTop = event.currentTarget.getBoundingClientRect().top;
+    const pageNodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-page-id]"));
+    const nearest = pageNodes
+      .map((node) => ({ id: node.dataset.pageId ?? "", distance: Math.abs(node.getBoundingClientRect().top - viewportTop) }))
+      .filter((item) => item.id)
+      .sort((first, second) => first.distance - second.distance)[0];
+    if (nearest) setSelectedNavigatorPageId(nearest.id);
+  };
+
   // ----------------------------------------
   // TOOLBAR
   // ----------------------------------------
@@ -1598,6 +1607,7 @@ onToggleAudio={() =>
       onOpenTimelines={() => setTimelineCreatorOpen(true)}
       onOpenCharts={() => setChartCreatorOpen(true)}
       onOpenRoadmaps={openRoadmapCreator}
+      onOpenShapes={() => setShapeCreatorOpen(true)}
 
       onOpenMedia={() => visualMediaInputRef.current?.click()}
       onAddTaskList={handleAddTaskList}
@@ -1637,7 +1647,11 @@ onToggleAudio={() =>
     className={styles.workspace}
     data-interaction={preferences.interactionMode}
     data-toolbar-position={preferences.toolbarPosition}
+    data-fullscreen={fullscreen ? "true" : undefined}
   >
+    <div className={fullscreen ? styles.fullscreenDock : undefined} onMouseEnter={() => fullscreen && setFullscreenControlsOpen(true)} onMouseLeave={() => fullscreen && setFullscreenControlsOpen(false)}>
+      {fullscreen && <button type="button" className={styles.fullscreenHandle} onClick={() => setFullscreenControlsOpen((open) => !open)} aria-expanded={fullscreenControlsOpen} aria-label="????? ????????? ????????">INKORA <span>?</span></button>}
+      <div className={fullscreen ? (fullscreenControlsOpen ? styles.fullscreenControlsOpen : styles.fullscreenControlsClosed) : undefined}>
     <EditorHeader
       title={document.title}
       kind={document.kind}
@@ -1660,6 +1674,11 @@ onToggleAudio={() =>
       onUndo={editor.undo}
       onRedo={editor.redo}
       onAddPage={editor.addPage}
+      pageNavigatorOpen={pageNavigatorOpen}
+      onTogglePageNavigator={() => setPageNavigatorOpen((open) => !open)}
+      onAppendPdf={(file) => void handleAppendPdf(file)}
+      fullscreen={fullscreen}
+      onToggleFullscreen={() => setFullscreen((value) => !value)}
       onZoomChange={updateZoom}
       onScrollExtentChange={(
         horizontal,
@@ -1728,27 +1747,14 @@ onApplyLineStyle={(
       }
       onInteractionModeChange={setInteractionMode}
     />
+      </div>
+    </div>
+    {pageNavigatorOpen && document && <PageNavigator pages={document.pages} selectedPageId={selectedNavigatorPageId} onSelect={selectNavigatorPage} onMove={editor.movePage} onDelete={deleteNavigatorPage} onClose={() => setPageNavigatorOpen(false)} />}
 
     <div className={styles.editorBody}>
       {preferences.toolbarPosition === "side" && toolbar}
 
-      
-
       <div className={styles.canvasArea}>
-
-        <PageBackgroundControl
-  pages={document.pages}
-  onApply={(background, scope, pageId) => {
-    if (scope === "all") {
-      editor.updateAllPageBackgrounds(background);
-    } else {
-      editor.updatePageBackground(
-        pageId,
-        background
-      );
-    }
-  }}
-/>
 
 <AudioToolsDialog
   open={audioOpen}
@@ -1767,8 +1773,6 @@ onApplyLineStyle={(
   onChange={(event) => void handleVisualMediaChange(event)}
 />
 
-        
-
         {preferences.toolbarPosition === "top" && toolbar}
 
         <main
@@ -1781,21 +1785,8 @@ onApplyLineStyle={(
           onPointerUp={handleViewportPointerUp}
           onPointerCancel={handleViewportPointerUp}
           onWheel={handleViewportWheel}
+          onScroll={syncSelectedPage}
         >
-          {preferences.interactionMode === "ink" && (
-            <div
-              className={styles.scrollRail}
-              onPointerDown={handleRailPointerDown}
-              onPointerMove={handleRailPointerMove}
-              onPointerUp={handleRailPointerUp}
-              onPointerCancel={handleRailPointerUp}
-              role="scrollbar"
-              aria-label="پیمایش عمودی صفحات"
-            >
-              <span />
-            </div>
-          )}
-
           <div
             className={styles.pages}
             style={{
@@ -1825,6 +1816,7 @@ onApplyLineStyle={(
                   preferences.shapeRecognitionEnabled
                 }
                 onAddElement={handleAddElement}
+                onAddElements={editor.addElements}
                 onErase={handleErase}
                 onUpdateElement={handleUpdateElement}
                 onMoveElement={handleMoveElement}
@@ -1832,6 +1824,7 @@ onApplyLineStyle={(
                 onUpdateElements={editor.updateElements}
                 onDeleteElement={handleDeleteElement}
                 onDeleteElements={editor.deleteElements}
+                onEditElement={handleOpenElementEditor}
                 onLinkElements={editor.linkElements}
                 onUnlinkElements={editor.unlinkElements}
                 onNavigateToElement={handleNavigateToElement}
@@ -1857,14 +1850,35 @@ onApplyLineStyle={(
 
     {iconPickerOpen && (
       <IconPickerDialog
-        onClose={() => setIconPickerOpen(false)}
+        initialSelection={
+          editingElement?.element.type === "icon"
+            ? {
+                iconName: editingElement.element.iconName,
+                color: editingElement.element.color,
+                animation: editingElement.element.animation ?? "none"
+              }
+            : undefined
+        }
+        onClose={() => {
+          setIconPickerOpen(false);
+          setEditingElement(null);
+        }}
         onSelect={handleIconSelection}
       />
     )}
     {tableCreatorOpen && (
   <TableCreatorDialog
     pages={document.pages}
-    onClose={() => setTableCreatorOpen(false)}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "table"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setTableCreatorOpen(false);
+      setEditingElement(null);
+    }}
     onCreate={handleCreateTable}
   />
 
@@ -1874,41 +1888,99 @@ onApplyLineStyle={(
   <TableCreatorDialog
     mode="weekly"
     pages={document.pages}
-    onClose={() => setWeeklyPlannerOpen(false)}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "table"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setWeeklyPlannerOpen(false);
+      setEditingElement(null);
+    }}
     onCreate={handleCreateTable}
   />
 )}
 {treeDiagramCreatorOpen && (
   <TreeDiagramCreatorDialog
     pages={document.pages}
-    onClose={() =>
-      setTreeDiagramCreatorOpen(false)
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "diagram"
+        ? editingElement.element
+        : undefined
     }
+    onClose={() => {
+      setTreeDiagramCreatorOpen(false)
+      setEditingElement(null);
+    }}
     onCreate={handleCreateTreeDiagram}
   />
 )}
 {timelineCreatorOpen && (
   <TimelineCreatorDialog
     pages={document.pages}
-    onClose={() => setTimelineCreatorOpen(false)}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "timeline"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setTimelineCreatorOpen(false);
+      setEditingElement(null);
+    }}
     onCreate={handleCreateTimeline}
   />
 )}
 {chartCreatorOpen && (
   <ChartCreatorDialog
     pages={document.pages}
-    onClose={() => setChartCreatorOpen(false)}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "chart"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setChartCreatorOpen(false);
+      setEditingElement(null);
+    }}
     onCreate={handleCreateChart}
+  />
+)}
+{shapeCreatorOpen && (
+  <ShapeCreatorDialog
+    pages={document.pages}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "shape"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setShapeCreatorOpen(false);
+      setEditingElement(null);
+    }}
+    onCreate={handleCreateShape}
   />
 )}
 {roadmapCreatorOpen && (
   <RoadmapCreatorDialog
     pages={document.pages}
-    initialPageId={roadmapCreatorSelection?.pageId}
+    initialPageId={
+      editingElement?.pageId ?? roadmapCreatorSelection?.pageId
+    }
     initialSourceElementId={roadmapCreatorSelection?.sourceElementId}
+    initialElement={
+      editingElement?.element.type === "roadmap"
+        ? editingElement.element
+        : undefined
+    }
     onClose={() => {
       setRoadmapCreatorOpen(false);
       setRoadmapCreatorSelection(null);
+      setEditingElement(null);
     }}
     onCreate={handleCreateRoadmap}
   />
@@ -1916,7 +1988,16 @@ onApplyLineStyle={(
 {textCardCreatorOpen && (
   <TextCardCreatorDialog
     pages={document.pages}
-    onClose={() => setTextCardCreatorOpen(false)}
+    initialPageId={editingElement?.pageId}
+    initialElement={
+      editingElement?.element.type === "text-card"
+        ? editingElement.element
+        : undefined
+    }
+    onClose={() => {
+      setTextCardCreatorOpen(false);
+      setEditingElement(null);
+    }}
     onCreate={handleCreateTextCard}
   />
 )}

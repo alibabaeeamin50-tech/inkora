@@ -138,6 +138,16 @@ export function useEditorDocument(
     async function load() {
       setLoading(true);
 
+      // Clear any previous document before a new id is read. EditorWorkspace
+      // may remain mounted while navigation changes the active document.
+      documentRef.current = null;
+      pastRef.current = [];
+      futureRef.current = [];
+      setDocument(null);
+      setPast([]);
+      setFuture([]);
+      setDirty(false);
+
       setError(null);
 
       setSaveStatus("loading");
@@ -369,6 +379,35 @@ export function useEditorDocument(
           ]
         };
       });
+
+      commit({
+        ...current,
+        pages
+      });
+    },
+    [commit]
+  );
+
+  const addElements = useCallback(
+    (
+      pageId: string,
+      elementsToAdd: DocumentElement[]
+    ) => {
+      const current = documentRef.current;
+
+      if (!current || elementsToAdd.length === 0) return;
+
+      const preparedElements = elementsToAdd.map((element) =>
+        prepareElementForDocument(current, element)
+      );
+      const pages = current.pages.map((page) =>
+        page.id === pageId
+          ? {
+              ...page,
+              elements: [...page.elements, ...preparedElements]
+            }
+          : page
+      );
 
       commit({
         ...current,
@@ -970,6 +1009,33 @@ const updateAllPageScrollExtents = useCallback(
     });
   }, [commit]);
 
+  const appendPages = useCallback((newPages: DocumentPage[]) => {
+    const current = documentRef.current;
+    if (!current || !newPages.length) return;
+    const pages = [...current.pages, ...newPages].map((page, index) => ({ ...page, pageNumber: index + 1 }));
+    commit({ ...current, pages });
+  }, [commit]);
+
+  const movePage = useCallback((pageId: string, targetIndex: number) => {
+    const current = documentRef.current;
+    if (!current) return;
+    const pages = [...current.pages];
+    const currentIndex = pages.findIndex((page) => page.id === pageId);
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= pages.length || currentIndex === targetIndex) return;
+    const [page] = pages.splice(currentIndex, 1);
+    pages.splice(targetIndex, 0, page);
+    commit({ ...current, pages: pages.map((item, index) => ({ ...item, pageNumber: index + 1 })) });
+  }, [commit]);
+
+  const deletePage = useCallback((pageId: string) => {
+    const current = documentRef.current;
+    if (!current || current.pages.length <= 1) return false;
+    const pages = current.pages.filter((page) => page.id !== pageId).map((page, index) => ({ ...page, pageNumber: index + 1 }));
+    if (pages.length === current.pages.length) return false;
+    commit(pruneDeletedElementLinks({ ...current, pages }));
+    return true;
+  }, [commit]);
+
   // ==========================================
   // UNDO
   // ==========================================
@@ -1073,6 +1139,7 @@ const updateAllPageScrollExtents = useCallback(
     canRedo: future.length > 0,
 
     addElement,
+    addElements,
     updateElement,
     linkElements,
     unlinkElements,
@@ -1094,6 +1161,9 @@ updateAllPageBackgrounds,
     eraseFromPage,
 
     addPage,
+    appendPages,
+    movePage,
+    deletePage,
 
     undo,
 

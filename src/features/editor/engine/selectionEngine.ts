@@ -9,6 +9,8 @@ import type {
   InkPoint
 } from "../models/ink.types";
 
+import { nanoid } from "nanoid";
+
 import {
   fitTreeDiagram,
   getTreeSettings
@@ -51,85 +53,113 @@ export function getBoundsForElements(
   };
 }
 
-function isPointInsidePolygon(
-  point: InkPoint,
-  polygon: InkPoint[]
-): boolean {
-  let inside = false;
-
-  for (
-    let currentIndex = 0, previousIndex = polygon.length - 1;
-    currentIndex < polygon.length;
-    previousIndex = currentIndex++
+export function findElementsInsideBounds(
+  elements: DocumentElement[],
+  selectionBounds: ElementBounds
+): DocumentElement[] {
+  if (
+    !Number.isFinite(selectionBounds.x) ||
+    !Number.isFinite(selectionBounds.y) ||
+    selectionBounds.width < 4 ||
+    selectionBounds.height < 4
   ) {
-    const current = polygon[currentIndex];
-    const previous = polygon[previousIndex];
-    if (pointToSegmentDistance(point, current, previous) <= 1) {
-      return true;
-    }
-    const crossesRay =
-      (current.y > point.y) !== (previous.y > point.y) &&
-      point.x <
-        ((previous.x - current.x) * (point.y - current.y)) /
-          (previous.y - current.y) +
-          current.x;
-
-    if (crossesRay) inside = !inside;
+    return [];
   }
 
-  return inside;
-}
-
-export function findElementsInsidePolygon(
-  elements: DocumentElement[],
-  polygon: InkPoint[]
-): DocumentElement[] {
-  if (polygon.length < 3) return [];
-  const polygonArea = polygon.reduce((area, point, index) => {
-    const next = polygon[(index + 1) % polygon.length];
-    return area + point.x * next.y - next.x * point.y;
-  }, 0);
-  if (Math.abs(polygonArea) < 4) return [];
+  const selectionRight =
+    selectionBounds.x + selectionBounds.width;
+  const selectionBottom =
+    selectionBounds.y + selectionBounds.height;
 
   return elements.filter((element) => {
     if (element.hidden) return false;
-    if (element.type === "roadmap") return false;
+    const bounds = getElementBounds(element);
+    return (
+      bounds.x >= selectionBounds.x &&
+      bounds.y >= selectionBounds.y &&
+      bounds.x + bounds.width <= selectionRight &&
+      bounds.y + bounds.height <= selectionBottom
+    );
+  });
+}
 
-    if (element.type === "stroke") {
-      return (
-        element.points.length > 0 &&
-        element.points.every((point) =>
-          isPointInsidePolygon(point, polygon)
-        )
+export function duplicateElements(
+  elements: DocumentElement[],
+  existingElements: DocumentElement[],
+  offset = 24
+): DocumentElement[] {
+  const idMap = new Map(
+    elements.map((element) => [element.id, nanoid()])
+  );
+  const firstZIndex =
+    Math.max(0, ...existingElements.map((element) => element.zIndex)) + 1;
+
+  return elements.map((element, index) => {
+    const translated = translateElement(
+      structuredClone(element),
+      offset,
+      offset
+    );
+    const duplicate = {
+      ...translated,
+      id: idMap.get(element.id)!,
+      zIndex: firstZIndex + index,
+      locked: false,
+      linkedElementIds: element.linkedElementIds?.map(
+        (id) => idMap.get(id) ?? id
+      )
+    };
+
+    delete duplicate.linkCode;
+
+    if (duplicate.type === "diagram") {
+      const nodeIdMap = new Map(
+        duplicate.nodes.map((node) => [node.id, nanoid()])
       );
+      const edgeIdMap = new Map(
+        duplicate.edges.map((edge) => [edge.id, nanoid()])
+      );
+      duplicate.nodes = duplicate.nodes.map((node) => ({
+        ...node,
+        id: nodeIdMap.get(node.id)!
+      }));
+      duplicate.edges = duplicate.edges.map((edge) => ({
+        ...edge,
+        id: edgeIdMap.get(edge.id)!,
+        source: nodeIdMap.get(edge.source) ?? edge.source,
+        target: nodeIdMap.get(edge.target) ?? edge.target
+      }));
+    } else if (duplicate.type === "table") {
+      duplicate.rows = duplicate.rows.map((row) =>
+        row.map((cell) => ({
+          ...cell,
+          id: nanoid()
+        }))
+      );
+    } else if (duplicate.type === "timeline") {
+      const entryIdMap = new Map(
+        duplicate.entries.map((entry) => [entry.id, nanoid()])
+      );
+      duplicate.entries = duplicate.entries.map((entry) => ({
+        ...entry,
+        id: entryIdMap.get(entry.id)!,
+        parentId: entry.parentId
+          ? entryIdMap.get(entry.parentId) ?? entry.parentId
+          : undefined
+      }));
+    } else if (duplicate.type === "task-list") {
+      duplicate.tasks = duplicate.tasks.map((task) => ({
+        ...task,
+        id: nanoid()
+      }));
+    } else if (duplicate.type === "roadmap") {
+      duplicate.sourceElementId =
+        idMap.get(duplicate.sourceElementId) ?? duplicate.sourceElementId;
+      duplicate.targetElementId =
+        idMap.get(duplicate.targetElementId) ?? duplicate.targetElementId;
     }
 
-    const bounds = getElementBounds(element);
-    const corners: InkPoint[] = [
-      { x: bounds.x, y: bounds.y, pressure: 0.5, time: 0 },
-      {
-        x: bounds.x + bounds.width,
-        y: bounds.y,
-        pressure: 0.5,
-        time: 0
-      },
-      {
-        x: bounds.x + bounds.width,
-        y: bounds.y + bounds.height,
-        pressure: 0.5,
-        time: 0
-      },
-      {
-        x: bounds.x,
-        y: bounds.y + bounds.height,
-        pressure: 0.5,
-        time: 0
-      }
-    ];
-
-    return corners.every((corner) =>
-      isPointInsidePolygon(corner, polygon)
-    );
+    return duplicate;
   });
 }
 

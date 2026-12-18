@@ -51,13 +51,23 @@
 .filters {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-bottom: 24px;
+  overflow-x: auto;
+  padding: 2px 1px 5px;
+  scrollbar-width: thin;
+}
+
+.filterLabel {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 10px;
 }
 
 .filters button {
   appearance: none;
+  flex: 0 0 auto;
   min-height: 36px;
   padding: 0 15px;
 
@@ -141,6 +151,160 @@
   font-size: 10px;
 }
 
+.noResults {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.noResults > svg {
+  color: var(--brand);
+}
+
+.noResults strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.noResults span {
+  font-size: 10px;
+}
+
+.noResults button {
+  min-height: 36px;
+  margin-top: 5px;
+  padding: 0 14px;
+  color: var(--brand);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.noResults button:hover {
+  border-color: var(--brand);
+}
+
+/* Delete confirmation */
+
+.deleteOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 18, 30, .48);
+  backdrop-filter: blur(4px);
+}
+
+.deleteDialog {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 27px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.closeDeleteDialog {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.closeDeleteDialog:hover {
+  color: var(--text);
+  background: var(--surface-soft);
+}
+
+.deleteIcon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--coral);
+  background: rgba(255, 91, 91, .10);
+  border-radius: 12px;
+}
+
+.deleteDialog h2 {
+  margin: 18px 0 8px;
+  font-size: 16px;
+}
+
+.deleteDialog p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.deleteActions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+  margin-top: 23px;
+}
+
+.deleteActions button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.deleteActions button:disabled,
+.closeDeleteDialog:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.cancelDelete {
+  color: var(--text);
+  background: var(--surface-soft);
+  border-color: var(--border) !important;
+}
+
+.confirmDelete {
+  color: white;
+  background: var(--coral);
+}
+
+.confirmDelete:hover:not(:disabled) {
+  filter: brightness(.94);
+}
+
 /* Footer */
 
 .footer {
@@ -196,3 +360,35 @@
     align-items: flex-start;
   }
 }
+.folderBar { display:grid; gap:9px; margin:-8px 0 22px; padding:13px; background:var(--surface); border:1px solid var(--border); border-radius:14px; }
+.folderBarHeading { display:flex; align-items:center; justify-content:space-between; color:var(--text); font-size:10px; }
+.folderBarHeading > button { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:5px 9px; color:#b6aeff; background:color-mix(in srgb,#8b7bff 12%,var(--surface)); border:1px solid color-mix(in srgb,#8b7bff 30%,var(--border)); border-radius:8px; font:inherit; font-size:9px; cursor:pointer; }
+.folderOptions { display:flex; flex-wrap:wrap; gap:6px; }
+.folderOptionWrap { display:flex; align-items:center; gap:3px; }
+.folderOption,.folderOptionActive { min-height:34px; display:inline-flex; align-items:center; gap:7px; padding:6px 9px; color:var(--text-secondary); background:var(--background); border:1px solid var(--border); border-radius:9px; font:inherit; font-size:9px; cursor:pointer; }
+.folderOptionActive { color:#bcb4ff; background:color-mix(in srgb,#8b7bff 12%,var(--surface)); border-color:color-mix(in srgb,#8b7bff 38%,var(--border)); }
+.folderOption i,.folderOptionActive i { color:var(--text-secondary); font-size:8px; font-style:normal; }
+.folderSwatch { width:20px; height:20px; display:grid; place-items:center; color:#fff; border-radius:6px; overflow:hidden; }
+.deleteFolderButton { width:25px; height:25px; display:grid; place-items:center; color:var(--text-secondary); background:transparent; border:0; border-radius:7px; cursor:pointer; }
+.deleteFolderButton:hover { color:#ef7b8b; background:color-mix(in srgb,#ef7b8b 12%,var(--surface)); }
+.folderDialogBackdrop { position:fixed; inset:0; z-index:220; display:grid; place-items:center; padding:16px; background:rgba(12,13,22,.66); backdrop-filter:blur(7px); }
+.folderDialog { width:min(600px,100%); max-height:90vh; display:grid; gap:11px; padding:18px; overflow:auto; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow-md); }
+.folderDialog > header { display:flex; align-items:center; justify-content:space-between; }
+.folderDialog > header span { color:#a397ff; font-size:9px; }
+.folderDialog h2 { margin:3px 0 0; font-size:15px; }
+.folderDialog > header button { width:30px; height:30px; display:grid; place-items:center; color:var(--text-secondary); background:var(--background); border:0; border-radius:8px; cursor:pointer; }
+.folderDialog > strong { display:flex; align-items:center; gap:7px; font-size:10px; }
+.folderDialog > strong small { color:var(--text-secondary); font-size:8px; font-weight:400; }
+.folderNameField { display:grid; gap:5px; color:var(--text-secondary); font-size:9px; }
+.folderNameField input { min-height:38px; padding:8px 10px; color:var(--text); background:var(--background); border:1px solid var(--border); border-radius:9px; font:inherit; font-size:10px; }
+.folderColorGrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
+.folderColor,.folderColorSelected { width:28px; height:28px; justify-self:center; border:2px solid transparent; border-radius:50%; cursor:pointer; }
+.folderColorSelected { outline:2px solid var(--text); outline-offset:2px; }
+.folderPatternGrid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+.folderPattern,.folderPatternSelected { min-width:0; display:grid; gap:5px; padding:5px; color:var(--text-secondary); background:var(--background); border:1px solid var(--border); border-radius:9px; font:inherit; cursor:pointer; }
+.folderPatternSelected { color:var(--text); border-color:#a397ff; box-shadow:0 0 0 1px #a397ff; }
+.folderPattern > span,.folderPatternSelected > span { width:100%; height:33px; border-radius:6px; }
+.folderPattern small,.folderPatternSelected small { overflow:hidden; font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+.folderSubmit { min-height:37px; display:flex; align-items:center; justify-content:center; gap:7px; color:#fff; background:linear-gradient(120deg,#8b7bff,#6e65d8); border:0; border-radius:10px; font:inherit; font-size:10px; cursor:pointer; }
+.folderSubmit:disabled { opacity:.55; cursor:wait; }
+.renameHelp { margin:0; color:var(--text-secondary); font-size:9px; line-height:1.7; }

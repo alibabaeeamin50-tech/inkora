@@ -1,10 +1,11 @@
 import {
   Search,
   Upload,
-  Plus
+  Plus,
+  LoaderCircle,
+  FolderOpen
 } from "lucide-react";
 
-import { BrandMark } from "../../../components/ui/BrandMark";
 import { ThemeToggle } from "../../../components/ui/ThemeToggle";
 
 import styles from "./LibraryHeader.module.css";
@@ -17,18 +18,24 @@ interface LibraryHeaderProps {
   onCreateNote: () => void;
 
   onImportFile: () => void;
+
+  importing: boolean;
 }
 
 export function LibraryHeader({
   query,
   onQueryChange,
   onCreateNote,
-  onImportFile
+  onImportFile,
+  importing
 }: LibraryHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.top}>
-        <BrandMark />
+        <div className={styles.context}>
+          <span><FolderOpen size={16} /></span>
+          <strong>کتابخانه شخصی</strong>
+        </div>
 
         <div className={styles.actions}>
           <ThemeToggle />
@@ -37,9 +44,14 @@ export function LibraryHeader({
             type="button"
             className={styles.importButton}
             onClick={onImportFile}
+            disabled={importing}
           >
-            <Upload size={17} />
-            <span>افزودن فایل</span>
+            {importing ? (
+              <LoaderCircle size={17} className={styles.spinner} />
+            ) : (
+              <Upload size={17} />
+            )}
+            <span>{importing ? "در حال افزودن..." : "افزودن فایل"}</span>
           </button>
 
           <button
@@ -57,7 +69,7 @@ export function LibraryHeader({
         <div className={styles.title}>
           <h1>کتابخانه من</h1>
           <p>
-            یادداشت‌ها، PDFها و فایل‌های شخصی
+            یادداشت‌ها و فایل‌ها فقط روی همین دستگاه ذخیره می‌شوند؛ پس از بارگذاری اولیه، آفلاین هم در دسترس‌اند.
           </p>
         </div>
 
@@ -65,6 +77,7 @@ export function LibraryHeader({
           <Search size={18} />
 
           <input
+            aria-label="جستجو در کتابخانه"
             type="search"
             placeholder="جستجو در کتابخانه..."
             value={query}

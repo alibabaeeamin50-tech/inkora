@@ -36,6 +36,7 @@ export interface IconPickerSelection {
 }
 
 interface IconPickerDialogProps {
+  initialSelection?: IconPickerSelection;
   onClose: () => void;
   onSelect: (
     selection: IconPickerSelection
@@ -43,6 +44,7 @@ interface IconPickerDialogProps {
 }
 
 export function IconPickerDialog({
+  initialSelection,
   onClose,
   onSelect
 }: IconPickerDialogProps) {
@@ -56,13 +58,15 @@ export function IconPickerDialog({
     useState("");
 
   const [selectedIcon, setSelectedIcon] =
-    useState<string | null>(null);
+    useState<string | null>(initialSelection?.iconName ?? null);
 
   const [selectedColor, setSelectedColor] =
-    useState<string>(ICON_COLORS[5]);
+    useState<string>(
+      initialSelection?.color ?? ICON_COLORS[5]
+    );
 
   const [selectedAnimation, setSelectedAnimation] =
-    useState("none");
+    useState(initialSelection?.animation ?? "none");
 
   const [visibleCount, setVisibleCount] =
     useState(48);
@@ -135,7 +139,7 @@ export function IconPickerDialog({
         <header className={styles.header}>
           <div>
             <h2 id="icon-picker-title">
-              بانک آیکون INKORA
+              {initialSelection ? "ویرایش آیکون" : "بانک آیکون INKORA"}
             </h2>
 
             <p>
@@ -340,7 +344,9 @@ export function IconPickerDialog({
         <footer className={styles.footer}>
           <span>
             {selectedIcon
-              ? "آماده افزودن به صفحه"
+              ? initialSelection
+                ? "آماده ذخیره تغییرها"
+                : "آماده افزودن به صفحه"
               : "ابتدا یک آیکون انتخاب کن"}
           </span>
 
@@ -360,7 +366,7 @@ export function IconPickerDialog({
               disabled={!selectedIcon}
             >
               <Plus size={17} />
-              افزودن به صفحه
+              {initialSelection ? "ذخیره تغییرها" : "افزودن به صفحه"}
             </button>
           </div>
         </footer>

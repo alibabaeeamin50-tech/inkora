@@ -30,7 +30,8 @@ export function useLibraryDocuments() {
       const result = await getAllDocuments();
 
       setDocuments(result);
-    } catch {
+    } catch (loadError) {
+      console.error("Loading library documents failed:", loadError);
       setError(
         "دریافت اطلاعات کتابخانه ناموفق بود."
       );

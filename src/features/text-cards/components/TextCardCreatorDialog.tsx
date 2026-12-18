@@ -34,6 +34,8 @@ import styles from "./TextCardCreatorDialog.module.css";
 
 interface TextCardCreatorDialogProps {
   pages: Pick<DocumentPage, "id" | "pageNumber">[];
+  initialPageId?: string;
+  initialElement?: TextCardElement;
   onClose: () => void;
   onCreate: (pageId: string, element: TextCardElement) => void;
 }
@@ -49,24 +51,34 @@ const transparentColor = {
 
 export function TextCardCreatorDialog({
   pages,
+  initialPageId,
+  initialElement,
   onClose,
   onCreate
 }: TextCardCreatorDialogProps) {
   const dialogRef =
     useDialogAccessibility<HTMLElement>(true, onClose);
 
-  const [pageId, setPageId] = useState(pages[0]?.id ?? "");
+  const [pageId, setPageId] = useState(
+    initialPageId ?? pages[0]?.id ?? ""
+  );
   const [templateId, setTemplateId] =
-    useState<TextCardTemplateId>("soft");
+    useState<TextCardTemplateId>(
+      initialElement?.templateId ?? "soft"
+    );
   const [colorId, setColorId] =
-    useState<TextCardColorId>("violet");
+    useState<TextCardColorId>(
+      initialElement?.colorId ?? "violet"
+    );
 
   const handleCreate = () => {
     if (!pageId) return;
 
     onCreate(
       pageId,
-      createTextCardElement(templateId, colorId)
+      initialElement
+        ? { ...initialElement, templateId, colorId }
+        : createTextCardElement(templateId, colorId)
     );
     onClose();
   };
@@ -97,7 +109,9 @@ export function TextCardCreatorDialog({
               <Type size={20} />
             </span>
             <div>
-              <h2 id="text-card-dialog-title">ساخت کادر متنی</h2>
+              <h2 id="text-card-dialog-title">
+                {initialElement ? "ویرایش کادر متنی" : "ساخت کادر متنی"}
+              </h2>
               <p>قالب و رنگ را انتخاب کنید؛ بعداً هم قابل تغییرند.</p>
             </div>
           </div>
@@ -118,7 +132,7 @@ export function TextCardCreatorDialog({
             <select
               value={pageId}
               onChange={(event) => setPageId(event.target.value)}
-              disabled={pages.length === 0}
+              disabled={Boolean(initialElement) || pages.length === 0}
             >
               {pages.map((page, index) => (
                 <option key={page.id} value={page.id}>
@@ -220,7 +234,7 @@ export function TextCardCreatorDialog({
             disabled={!pageId}
           >
             <Type size={16} />
-            افزودن کادر
+            {initialElement ? "ذخیره تغییرها" : "افزودن کادر"}
           </button>
         </footer>
       </section>

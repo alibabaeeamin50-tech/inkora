@@ -1,0 +1,868 @@
+.page {
+  min-height: calc(100vh - 76px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 36px);
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.eyebrow {
+  color: var(--brand);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pageHeader h1 {
+  margin: 3px 0 2px;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -.03em;
+}
+
+.pageHeader p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.newProfileButton {
+  min-height: 39px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  color: white;
+  background: var(--brand);
+  border: 0;
+  border-radius: 11px;
+  box-shadow: var(--shadow-brand);
+  font: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.localNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  color: #647294;
+  background: color-mix(in srgb, var(--blue) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--blue) 17%, var(--border));
+  border-radius: 13px;
+}
+
+.localNotice > span {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  border-radius: 9px;
+}
+
+.localNotice p {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(270px, .75fr) minmax(0, 1.6fr);
+  gap: 15px;
+}
+
+.identityCard,
+.connections,
+.howItWorks {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.identityCard {
+  padding: 18px;
+  background:
+    radial-gradient(circle at 90% 4%, color-mix(in srgb, var(--brand) 13%, transparent), transparent 38%),
+    var(--surface);
+}
+
+.identityTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.identityIcon,
+.studentIcon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 11%, transparent);
+  border-radius: 13px;
+}
+
+.studentIcon {
+  color: #298d9e;
+  background: color-mix(in srgb, #39b7c8 13%, transparent);
+}
+
+.roleBadge,
+.studentBadge {
+  padding: 5px 9px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 999px;
+  font-size: 9px;
+}
+
+.studentBadge {
+  color: #298d9e;
+  background: color-mix(in srgb, #39b7c8 11%, transparent);
+}
+
+.identityCard > h2 {
+  margin: 13px 0 3px;
+  font-size: 15px;
+}
+
+.identityCard > p {
+  min-height: 34px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.codeBox {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 15px;
+  padding: 14px 10px;
+  background: color-mix(in srgb, var(--brand) 5%, var(--background));
+  border: 1px dashed color-mix(in srgb, var(--brand) 28%, var(--border));
+  border-radius: 14px;
+}
+
+.codeLabel {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.codeValue {
+  display: flex;
+  justify-content: center;
+  gap: clamp(2px, .5vw, 5px);
+  font-family: "Vazirmatn Variable", sans-serif;
+  font-size: clamp(18px, 2.4vw, 26px);
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.codeValue span {
+  min-width: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+
+.codeValue span:nth-child(5) {
+  margin-inline-end: 7px;
+}
+
+.copyButton {
+  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 9px;
+}
+
+.codeBox small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.renameForm {
+  display: grid;
+  gap: 6px;
+  margin-top: 13px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.renameForm > div {
+  display: flex;
+  gap: 6px;
+}
+
+.renameForm input {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 9px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline-color: var(--brand);
+  font: inherit;
+}
+
+.renameForm button {
+  padding: 6px 9px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 9px;
+}
+
+.renameForm button:disabled {
+  opacity: .4;
+}
+
+.connections {
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 17px;
+}
+
+.connectionsHeader {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+.connectionsIcon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #328d77;
+  background: color-mix(in srgb, #42b999 12%, transparent);
+  border-radius: 11px;
+}
+
+.connectionsHeader h2,
+.connectionsHeader p {
+  margin: 0;
+}
+
+.connectionsHeader h2 {
+  font-size: 12px;
+}
+
+.connectionsHeader p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.connectionsHeader > button {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 5px 8px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.connectionList {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  overflow: auto;
+}
+
+.connectionCard {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: default;
+}
+
+.connectionCardSelected {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--brand) 28%, var(--border));
+  box-shadow: inset -3px 0 var(--brand);
+}
+
+.connectionAvatar {
+  width: 35px;
+  height: 35px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 11px;
+}
+
+.connectionInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.connectionInfo strong,
+.connectionInfo span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connectionInfo strong {
+  font-size: 10px;
+}
+
+.connectionInfo span {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.connectedBadge,
+.pendingBadge {
+  padding: 4px 7px;
+  color: #39886f;
+  background: color-mix(in srgb, #45b58b 10%, transparent);
+  border-radius: 999px;
+  font-size: 8px;
+}
+
+.pendingBadge {
+  color: #b37b32;
+  background: color-mix(in srgb, #eab354 12%, transparent);
+}
+
+.emptyConnections {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 25px 15px;
+  text-align: center;
+}
+
+.emptyConnections > span {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 15px;
+}
+
+.emptyConnections strong {
+  color: var(--text);
+  font-size: 11px;
+}
+
+.emptyConnections p {
+  max-width: 340px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.onlineConnections {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.onlineConnectionsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.onlineConnectionsHeader h2,
+.onlineConnectionsHeader p {
+  margin: 0;
+}
+
+.onlineConnectionsHeader h2 {
+  font-size: 12px;
+}
+
+.onlineConnectionsHeader p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.onlineConnectionsHeader > button,
+.codeRequestForm button,
+.linkActions button {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 9px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.onlineConnectionsHeader > button:disabled,
+.codeRequestForm button:disabled,
+.linkActions button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.codeRequestForm {
+  display: grid;
+  gap: 6px;
+}
+
+.codeRequestForm > label {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.codeRequestForm > div {
+  display: flex;
+  gap: 7px;
+}
+
+.codeRequestForm input {
+  min-width: 0;
+  flex: 1;
+  min-height: 37px;
+  padding: 7px 10px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline-color: var(--brand);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .12em;
+}
+
+.codeRequestForm button {
+  color: white;
+  background: var(--brand);
+}
+
+.codeRequestForm small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.onlineLinkList {
+  display: grid;
+  gap: 7px;
+}
+
+.onlineLinkCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.onlineLinkCard > strong {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkActions {
+  display: flex;
+  gap: 5px;
+}
+
+.linkActions button {
+  min-height: 28px;
+  padding: 4px 7px;
+}
+
+.onlineLinksError,
+.noOnlineLinks {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.onlineLinksError {
+  color: var(--danger, #c2413b);
+}
+
+.howItWorks {
+  padding: 17px;
+}
+
+.howHeading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.howHeading > span {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 11px;
+}
+
+.howHeading h2,
+.howHeading p {
+  margin: 0;
+}
+
+.howHeading h2 {
+  font-size: 12px;
+}
+
+.howHeading p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.step {
+  min-height: 118px;
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 13px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.stepNumber {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 11px;
+  color: color-mix(in srgb, var(--brand) 50%, var(--text-secondary));
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.stepIcon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border-radius: 9px;
+}
+
+.step strong {
+  font-size: 10px;
+}
+
+.step p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 8px;
+  line-height: 1.7;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(25, 24, 42, .48);
+  backdrop-filter: blur(5px);
+}
+
+.dialog {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 15px;
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  box-shadow: var(--shadow-md);
+}
+
+.dialog > header,
+.dialog > header > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dialog > header {
+  justify-content: space-between;
+}
+
+.dialog > header h2,
+.dialog > header p {
+  margin: 0;
+}
+
+.dialog > header h2 {
+  font-size: 14px;
+}
+
+.dialog > header p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.dialog > header > button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.dialogIcon {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border-radius: 12px;
+}
+
+.roleChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.roleChoice,
+.roleChoiceActive {
+  min-height: 83px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.roleChoice strong,
+.roleChoiceActive strong {
+  font-size: 10px;
+}
+
+.roleChoice small,
+.roleChoiceActive small {
+  font-size: 8px;
+}
+
+.roleChoiceActive {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--brand) 50%, var(--border));
+}
+
+.dialog > label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.dialog > label input {
+  min-height: 37px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline-color: var(--brand);
+  font: inherit;
+  font-size: 11px;
+}
+
+.dialogHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 10px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--yellow) 9%, transparent);
+  border-radius: 9px;
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.dialogHint svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--orange);
+}
+
+.dialog > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cancelButton,
+.createButton {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 10px;
+}
+
+.cancelButton {
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.createButton {
+  color: white;
+  background: var(--brand);
+  border: 1px solid var(--brand);
+}
+
+.createButton:disabled {
+  opacity: .45;
+}
+
+@media (max-width: 800px) {
+  .page {
+    min-height: calc(100vh - 132px);
+    gap: 12px;
+    padding: 18px 13px;
+  }
+
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .identityCard {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .steps {
+    grid-template-columns: 1fr;
+  }
+
+  .step {
+    min-height: 95px;
+    padding-inline-start: 52px;
+  }
+
+  .stepIcon {
+    position: absolute;
+    inset-inline-start: 13px;
+    top: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pageHeader p {
+    max-width: 230px;
+    font-size: 9px;
+    line-height: 1.7;
+  }
+
+  .newProfileButton {
+    padding-inline: 9px;
+    font-size: 9px;
+  }
+
+  .localNotice {
+    align-items: flex-start;
+  }
+
+  .onlineLinkCard {
+    flex-wrap: wrap;
+  }
+
+  .linkActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

@@ -25,7 +25,7 @@ export default defineConfig({
 
         name: "INKORA - Intelligent Workspace",
         short_name: "INKORA",
-        description: "فضای یکپارچه یادداشت برداری و ویرایش اسناد",
+        description: "فضای یکپارچه یادداشت، گفت‌وگو و مشاوره",
 
         lang: "fa",
         dir: "rtl",
@@ -68,7 +68,7 @@ export default defineConfig({
         navigateFallback: "index.html",
 
         globPatterns: [
-          "**/*.{js,css,html,svg,png,woff,woff2,ico}"
+          "**/*.{js,mjs,wasm,css,html,svg,png,woff,woff2,ico}"
         ],
 
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

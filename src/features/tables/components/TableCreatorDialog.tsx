@@ -35,6 +35,8 @@ interface TableCreatorDialogProps {
     DocumentPage,
     "id" | "pageNumber"
   >[];
+  initialPageId?: string;
+  initialElement?: TableElement;
 
   onClose: () => void;
 
@@ -47,34 +49,47 @@ interface TableCreatorDialogProps {
 export function TableCreatorDialog({
   mode = "standard",
   pages,
+  initialPageId,
+  initialElement,
   onClose,
   onCreate
 }: TableCreatorDialogProps) {
-  const isWeeklyMode = mode === "weekly";
+  const isWeeklyMode =
+    mode === "weekly" || Boolean(initialElement?.isWeeklyPlanner);
 
   const dialogRef =
     useDialogAccessibility<HTMLElement>(true, onClose);
 
   const [pageId, setPageId] = useState(
-    pages[0]?.id ?? ""
+    initialPageId ?? pages[0]?.id ?? ""
   );
 
   const [rowCount, setRowCount] = useState(
-    isWeeklyMode ? 9 : 4
+    initialElement?.rows.length ?? (isWeeklyMode ? 9 : 4)
   );
   const [columnCount, setColumnCount] = useState(
-    isWeeklyMode ? 7 : 3
+    initialElement
+      ? Math.max(
+          1,
+          (initialElement.rows[0]?.length ?? 1) -
+            (initialElement.isWeeklyPlanner ? 1 : 0)
+        )
+      : isWeeklyMode ? 7 : 3
   );
-  const [plannerMode, setPlannerMode] = useState(false);
+  const [plannerMode, setPlannerMode] = useState(
+    initialElement?.isPlanner ?? false
+  );
 
   const [designId, setDesignId] =
     useState<TableDesignId>(
-      isWeeklyMode ? "striped" : "classic"
+      initialElement?.designId ??
+        (isWeeklyMode ? "striped" : "classic")
     );
 
   const [colorId, setColorId] =
     useState<TableColorId>(
-      isWeeklyMode ? "mint" : "violet"
+      initialElement?.colorId ??
+        (isWeeklyMode ? "mint" : "violet")
     );
 
   const handleCreate = () => {
@@ -89,7 +104,25 @@ export function TableCreatorDialog({
       isWeeklyMode
     );
 
-    onCreate(pageId, table);
+    if (!initialElement) {
+      onCreate(pageId, table);
+    } else {
+      const rows = table.rows.map((row, rowIndex) =>
+        row.map(
+          (cell, columnIndex) =>
+            initialElement.rows[rowIndex]?.[columnIndex] ?? cell
+        )
+      );
+      onCreate(pageId, {
+        ...initialElement,
+        rows,
+        designId,
+        colorId,
+        isPlanner: plannerMode && !isWeeklyMode,
+        isWeeklyPlanner: isWeeklyMode
+      });
+    }
+
     onClose();
   };
 
@@ -118,9 +151,11 @@ export function TableCreatorDialog({
 
             <div>
               <h2 id="table-dialog-title">
-                {isWeeklyMode
-                  ? "ایجاد برنامه‌ریزی هفتگی"
-                  : "ایجاد جدول جدید"}
+                {initialElement
+                  ? "ویرایش جدول"
+                  : isWeeklyMode
+                    ? "ایجاد برنامه‌ریزی هفتگی"
+                    : "ایجاد جدول جدید"}
               </h2>
 
               <p>
@@ -150,6 +185,7 @@ export function TableCreatorDialog({
             <select
               id="table-page"
               value={pageId}
+              disabled={Boolean(initialElement)}
               onChange={(event) =>
                 setPageId(event.target.value)
               }
@@ -272,9 +308,11 @@ export function TableCreatorDialog({
             disabled={!pageId}
           >
             <Table2 size={16} />
-            {isWeeklyMode
-              ? "ایجاد برنامه هفتگی"
-              : "ایجاد جدول"}
+            {initialElement
+              ? "ذخیره تغییرها"
+              : isWeeklyMode
+                ? "ایجاد برنامه هفتگی"
+                : "ایجاد جدول"}
           </button>
         </footer>
       </section>

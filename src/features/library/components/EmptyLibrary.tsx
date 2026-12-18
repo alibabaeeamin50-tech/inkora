@@ -1,7 +1,8 @@
 import {
   NotebookPen,
   Upload,
-  FolderOpen
+  FolderOpen,
+  LoaderCircle
 } from "lucide-react";
 
 import styles from "./EmptyLibrary.module.css";
@@ -10,11 +11,14 @@ interface EmptyLibraryProps {
   onCreateNote: () => void;
 
   onImportFile: () => void;
+
+  importing: boolean;
 }
 
 export function EmptyLibrary({
   onCreateNote,
-  onImportFile
+  onImportFile,
+  importing
 }: EmptyLibraryProps) {
   return (
     <section className={styles.empty}>
@@ -49,9 +53,14 @@ export function EmptyLibrary({
           type="button"
           className={styles.import}
           onClick={onImportFile}
+          disabled={importing}
         >
-          <Upload size={17} />
-          افزودن فایل
+          {importing ? (
+            <LoaderCircle size={17} className={styles.spinner} />
+          ) : (
+            <Upload size={17} />
+          )}
+          {importing ? "در حال افزودن..." : "افزودن فایل"}
         </button>
       </div>
     </section>

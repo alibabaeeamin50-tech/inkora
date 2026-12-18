@@ -1,5 +1,6 @@
 export type ImportedFileKind =
   | "pdf"
+  | "pptx"
   | "image"
   | "video"
   | "audio";
@@ -11,6 +12,7 @@ export interface ImportedFileInfo {
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: "application/pdf",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 
   png: "image/png",
   jpg: "image/jpeg",
@@ -49,6 +51,17 @@ export function detectImportedFile(
     return {
       kind: "pdf",
       mimeType: "application/pdf"
+    };
+  }
+
+  if (
+    mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+    extension === "pptx"
+  ) {
+    return {
+      kind: "pptx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     };
   }
 

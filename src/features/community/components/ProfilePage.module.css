@@ -1,0 +1,311 @@
+.page {
+  min-height: calc(100vh - 76px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(18px, 3vw, 36px);
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  color: var(--brand);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.header h1 {
+  margin: 4px 0;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -.04em;
+}
+
+.header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.localBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 9px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(230px, .7fr) minmax(0, 1.3fr);
+  gap: 14px;
+  align-content: start;
+}
+
+.identityCard,
+.detailsCard,
+.codeCard,
+.notice {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.identityCard {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 25px 19px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 0, color-mix(in srgb, var(--brand) 13%, transparent), transparent 44%),
+    var(--surface);
+}
+
+.avatar {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 17%, var(--border));
+  border-radius: 22px;
+}
+
+.advisorBadge,
+.studentBadge {
+  margin-top: 13px;
+  padding: 5px 10px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 999px;
+  font-size: 9px;
+}
+
+.studentBadge {
+  color: #248b98;
+  background: color-mix(in srgb, #39b7c8 11%, transparent);
+}
+
+.identityCard h2 {
+  margin: 10px 0 2px;
+  font-size: 17px;
+}
+
+.identityCard > p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.accountEmail {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 10px 8px;
+  color: var(--text-secondary);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.detailsCard,
+.codeCard {
+  padding: 17px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sectionHeading > span {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-radius: 11px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.sectionHeading p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.nameForm {
+  display: grid;
+  gap: 7px;
+  margin-top: 19px;
+}
+
+.nameForm label,
+.readonlyField > span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.nameForm > div {
+  display: flex;
+  gap: 7px;
+}
+
+.nameForm input {
+  min-width: 0;
+  min-height: 38px;
+  flex: 1;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  font: inherit;
+  font-size: 10px;
+}
+
+.nameForm input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent);
+}
+
+.nameForm button,
+.codeBox button,
+.readonlyField button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  color: white;
+  background: var(--brand);
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nameForm button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.readonlyField button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.readonlyField {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+}
+
+.readonlyField strong {
+  color: var(--text);
+  font-size: 10px;
+}
+
+.readonlyField small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.codeBox {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  margin-top: 15px;
+  padding: 14px 10px;
+  background: color-mix(in srgb, var(--brand) 4%, var(--background));
+  border: 1px dashed color-mix(in srgb, var(--brand) 27%, var(--border));
+  border-radius: 13px;
+}
+
+.codeDigits {
+  display: flex;
+  justify-content: center;
+  gap: clamp(2px, .5vw, 5px);
+  font-size: clamp(17px, 2.4vw, 23px);
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.codeDigits span {
+  min-width: 18px;
+}
+
+.codeDigits span:nth-child(5) {
+  margin-inline-end: 7px;
+}
+
+.codeBox small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.notice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--blue) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--blue) 14%, var(--border));
+  box-shadow: none;
+}
+
+.notice > span {
+  color: var(--blue);
+}
+
+.notice p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+@media (max-width: 760px) {
+  .page {
+    min-height: calc(100vh - 132px);
+    padding-bottom: 150px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .identityCard {
+    grid-row: auto;
+  }
+}

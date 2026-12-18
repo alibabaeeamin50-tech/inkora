@@ -70,6 +70,7 @@ interface EditorToolbarProps {
   onOpenTimelines: () => void;
   onOpenCharts: () => void;
   onOpenRoadmaps: () => void;
+  onOpenShapes: () => void;
   onOpenMedia: () => void;
   onAddTaskList: () => void;
   onOpenWeeklyPlanner: () => void;
@@ -117,6 +118,7 @@ export function EditorToolbar({
   onOpenTimelines,
   onOpenCharts,
   onOpenRoadmaps,
+  onOpenShapes,
   onOpenMedia,
   onAddTaskList,
   onOpenWeeklyPlanner,
@@ -171,7 +173,11 @@ export function EditorToolbar({
       </div>
 
       {toolsOpen && (
-        <div className={styles.toolList}>
+        <div
+          className={styles.toolList}
+          role="group"
+          aria-label="ابزارهای یادداشت"
+        >
           {/* SELECT TOOL */}
 
           <button
@@ -195,6 +201,52 @@ export function EditorToolbar({
             )}
           </button>
 
+                    {/* PEN TOOLS */}
+
+                    {inkToolPresets.map((tool) => {
+                      const Icon = tool.Icon;
+                      const active = activeTool === tool.id;
+
+                      return (
+                        <button
+                          type="button"
+                          key={tool.id}
+                          className={`${styles.toolButton} ${
+                            active ? styles.active : ""
+                          }`}
+                          onClick={() => onToolChange(tool.id as InkTool)}
+                          title={tool.description}
+                          aria-pressed={active}
+                        >
+                          <Icon size={19} />
+                          <span>{tool.label}</span>
+                          {active && (
+                            <Check size={13} className={styles.check} />
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    {/* ERASER */}
+
+                    <button
+                      type="button"
+                      className={`${styles.toolButton} ${
+                        activeTool === "eraser" ? styles.active : ""
+                      }`}
+                      onClick={() => onToolChange("eraser")}
+                      aria-pressed={activeTool === "eraser"}
+                      title="پاک‌کن"
+                    >
+                      <Eraser size={20} />
+                      <span>پاک‌کن</span>
+                      {activeTool === "eraser" && (
+                        <Check size={13} className={styles.check} />
+                      )}
+                    </button>
+
+                    <span className={styles.toolDivider} aria-hidden="true" />
+
           <button
   type="button"
   className={styles.toolButton}
@@ -203,6 +255,16 @@ export function EditorToolbar({
 >
   <Sticker size={19} />
   <span>آیکون‌ها</span>
+</button>
+
+<button
+  type="button"
+  className={styles.toolButton}
+  onClick={onOpenShapes}
+  title="انتخاب و افزودن شکل به صفحه"
+>
+  <Shapes size={19} />
+  <span>افزودن شکل</span>
 </button>
 
 <button
@@ -296,61 +358,6 @@ export function EditorToolbar({
   <span>کادر متنی</span>
 </button>
 
-          {/* PEN TOOLS */}
-
-          {inkToolPresets.map((tool) => {
-            const Icon = tool.Icon;
-
-            const active =
-              activeTool === tool.id;
-
-            return (
-              <button
-                type="button"
-                key={tool.id}
-                className={`${styles.toolButton} ${
-                  active ? styles.active : ""
-                }`}
-                onClick={() => onToolChange(tool.id as InkTool)}
-                title={tool.description}
-                aria-pressed={active}
-              >
-                <Icon size={19} />
-
-                <span>{tool.label}</span>
-
-                {active && (
-                  <Check
-                    size={13}
-                    className={styles.check}
-                  />
-                )}
-              </button>
-            );
-          })}
-
-          {/* ERASER */}
-
-          <button
-            type="button"
-            className={`${styles.toolButton} ${
-              activeTool === "eraser" ? styles.active : ""
-            }`}
-            onClick={() => onToolChange("eraser")}
-            aria-pressed={activeTool === "eraser"}
-            title="پاک‌کن"
-          >
-            <Eraser size={20} />
-
-            <span>پاک‌کن</span>
-
-            {activeTool === "eraser" && (
-              <Check
-                size={13}
-                className={styles.check}
-              />
-            )}
-          </button>
         </div>
       )}
 

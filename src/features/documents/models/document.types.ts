@@ -10,7 +10,7 @@ import type {
   PageLineStyleConfig
 } from "./pageLine.types";
 
-export type DocumentKind = "note" | "pdf";
+export type DocumentKind = "note" | "pdf" | "pptx";
 
 export type PageBackgroundType =
   | "plain"
@@ -52,6 +52,8 @@ export interface DocumentPage {
 
   pdfPageIndex?: number;
 
+  pptxSlideIndex?: number;
+
   elements: DocumentElement[];
 }
 
@@ -76,9 +78,13 @@ export interface DocumentModel {
 
   title: string;
 
+  folderId?: string;
+
   pages: DocumentPage[];
 
   source?: DocumentSource;
+
+  pptxAudioImported?: boolean;
 
   /**
    * Custom appearance for notes.
@@ -93,4 +99,13 @@ export interface DocumentModel {
   updatedAt: number;
 
   schemaVersion: 1;
+}
+
+export interface DocumentFolderRecord {
+  id: string;
+  name: string;
+  color: string;
+  patternIndex: number;
+  createdAt: number;
+  updatedAt: number;
 }

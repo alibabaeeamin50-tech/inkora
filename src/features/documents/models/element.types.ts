@@ -76,11 +76,35 @@ export type ShapeKind =
   | "cloud"
   | "speech-bubble"
   | "moon"
-  | "lightning";
+  | "lightning"
+  | `polygon-${5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32}`
+  | `star-${4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17}`
+  | `gear-${5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14}`
+  | `burst-${8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19}`
+  | "arrow-right"
+  | "arrow-left"
+  | "arrow-up"
+  | "arrow-down"
+  | "double-arrow-horizontal"
+  | "double-arrow-vertical"
+  | "chevron"
+  | "cross"
+  | "plus"
+  | "tag"
+  | "pentagon-arrow"
+  | "hexagon-arrow";
+
+export type ShapeDesignId =
+  | "classic" | "soft" | "outline" | "bold" | "dashed"
+  | "dotted" | "glow" | "glass" | "pastel" | "ink"
+  | "minimal" | "double-line" | "shadow" | "vivid"
+  | "sketch" | "soft-outline" | "neon" | "muted"
+  | "heavy-outline" | "translucent";
 
 export interface ShapeElement extends ElementBase {
   type: "shape";
   shapeKind: ShapeKind;
+  designId?: ShapeDesignId;
 
   /**
    * رأس‌های شکل در مختصات محلی خود شکل.
@@ -116,6 +140,7 @@ export interface MediaElement extends ElementBase {
   mediaType: "image" | "video" | "audio";
   attachmentId: string;
   title?: string;
+  embeddedPptxAudio?: boolean;
 
   compact?: boolean;
   durationMs?: number;

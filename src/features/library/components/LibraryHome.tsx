@@ -3,10 +3,13 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent
+  type ChangeEvent,
+  type FormEvent
 } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 
 import { Toaster, toast } from "sonner";
+import { Folder, FolderPlus, Search, Trash2, X } from "lucide-react";
 
 import { LibraryHeader } from "./LibraryHeader";
 import { DocumentCard } from "./DocumentCard";
@@ -36,6 +39,12 @@ import {
   getAllDocuments,
   saveDocument
 } from "../../storage/repositories/documentRepository";
+import { requestPersistentLocalStorage } from "../../storage/services/localStoragePersistence";
+import { useDialogAccessibility } from "../../../shared/hooks/useDialogAccessibility";
+import {
+  createDocumentFolder, deleteDocumentFolder, FOLDER_COLORS, FOLDER_PATTERN_NAMES,
+  getFolderPattern, listDocumentFolders, moveDocumentToFolder, updateDocumentTitle
+} from "../services/libraryFolderService";
 
 import styles from "./LibraryHome.module.css";
 
@@ -47,6 +56,7 @@ type LibraryFilter =
   | "all"
   | "notes"
   | "pdf"
+  | "pptx"
   | "media";
 
 interface LibraryHomeProps {
@@ -62,6 +72,7 @@ const FILTERS: LibraryFilterOption[] = [
   { id: "all", label: "همه اسناد" },
   { id: "notes", label: "یادداشت‌ها" },
   { id: "pdf", label: "فایل‌های PDF" },
+  { id: "pptx", label: "پاورپوینت‌ها" },
   { id: "media", label: "رسانه‌ها" }
 ];
 
@@ -92,6 +103,14 @@ export function LibraryHome({
 
   const [filter, setFilter] =
     useState<LibraryFilter>("all");
+  const [selectedFolderId, setSelectedFolderId] = useState("all");
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [folderColor, setFolderColor] = useState<string>(FOLDER_COLORS[0]);
+  const [folderPattern, setFolderPattern] = useState(0);
+  const [renameRequest, setRenameRequest] = useState<DocumentModel | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [renaming, setRenaming] = useState(false);
 
   const [createDialogOpen, setCreateDialogOpen] =
     useState(false);
@@ -103,7 +122,18 @@ export function LibraryHome({
     incoming: ReadDocumentArchiveResult;
   } | null>(null);
 
+  const [deleteRequest, setDeleteRequest] =
+    useState<DocumentModel | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const persistenceNoticeShown = useRef(false);
+  const folders = useLiveQuery(() => listDocumentFolders(), []) ?? [];
+  const deleteDialogRef = useDialogAccessibility<HTMLElement>(
+    Boolean(deleteRequest),
+    () => {
+      if (!deleting) setDeleteRequest(null);
+    }
+  );
 
   // ----------------------------------------
   // CREATE NOTE
@@ -117,6 +147,7 @@ export function LibraryHome({
     input: CreateNoteInput
   ) => {
     try {
+      await requestPersistentStorage();
       const document = createEmptyNote(input);
 
       await saveDocument(document);
@@ -158,6 +189,7 @@ export function LibraryHome({
     setImporting(true);
 
     try {
+      await requestPersistentStorage();
       if (file.name.toLowerCase().endsWith(".inkora")) {
         const incoming = await readDocumentArchive(file);
         const collaboration = incoming.archiveDocument.collaboration;
@@ -222,6 +254,14 @@ export function LibraryHome({
     }
   };
 
+  const requestPersistentStorage = async () => {
+    const persistent = await requestPersistentLocalStorage();
+    if (persistent === false && !persistenceNoticeShown.current) {
+      persistenceNoticeShown.current = true;
+      toast.info("فایل‌ها روی همین دستگاه ذخیره می‌شوند؛ مرورگر اجازهٔ محافظت در برابر پاک‌سازی خودکار را نداد. از سندهای مهم خروجی ‎.inkora نگه دارید.");
+    }
+  };
+
   const handleApplyMerge = async (mergedDocument: DocumentModel) => {
     if (!mergeRequest) return;
 
@@ -249,17 +289,14 @@ export function LibraryHome({
   // DELETE DOCUMENT
   // ----------------------------------------
 
-  const handleDelete = async (id: string) => {
-    const confirmed = window.confirm(
-      "آیا از حذف این سند مطمئن هستی؟ فایل‌های رسانه‌ای وابسته نیز حذف می‌شوند."
-    );
-
-    if (!confirmed) return;
-
+  const handleDelete = async () => {
+    if (!deleteRequest || deleting) return;
+    setDeleting(true);
     try {
-      await remove(id);
+      await remove(deleteRequest.id);
 
       toast.success("سند با موفقیت حذف شد.");
+      setDeleteRequest(null);
 
     } catch (error) {
       console.error("Delete document error:", error);
@@ -267,7 +304,26 @@ export function LibraryHome({
       toast.error(
         "حذف سند ناموفق بود."
       );
+    } finally {
+      setDeleting(false);
     }
+  };
+
+  const handleRenameDocument = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!renameRequest || renaming) return;
+    setRenaming(true);
+    try { await updateDocumentTitle(renameRequest.id, renameTitle); await refresh(); setRenameRequest(null); toast.success("نام سند تغییر کرد."); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تغییر نام سند ناموفق بود."); }
+    finally { setRenaming(false); }
+  };
+
+  const handleCreateFolder = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await createDocumentFolder({ name: folderName, color: folderColor, patternIndex: folderPattern });
+      setFolderName(""); setFolderDialogOpen(false); toast.success("پوشهٔ تازه ساخته شد.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "ساخت پوشه ناموفق بود."); }
   };
 
   // ----------------------------------------
@@ -295,7 +351,7 @@ export function LibraryHome({
 
       const isMedia =
         Boolean(document.source) &&
-        document.kind !== "pdf";
+        document.kind === "note";
 
       const matchesFilter =
         filter === "all" ||
@@ -307,6 +363,10 @@ export function LibraryHome({
         (
           filter === "pdf" &&
           document.kind === "pdf"
+        ) ||
+        (
+          filter === "pptx" &&
+          document.kind === "pptx"
         ) ||
         (
           filter === "media" &&
@@ -325,9 +385,10 @@ export function LibraryHome({
         !normalizedQuery ||
         searchText.includes(normalizedQuery);
 
-      return matchesFilter && matchesQuery;
+      const matchesFolder = selectedFolderId === "all" || (selectedFolderId === "unfiled" ? !document.folderId : document.folderId === selectedFolderId);
+      return matchesFilter && matchesQuery && matchesFolder;
     });
-  }, [documents, filter, query]);
+  }, [documents, filter, query, selectedFolderId]);
 
   // ----------------------------------------
   // RENDER
@@ -351,7 +412,7 @@ export function LibraryHome({
           ref={fileInputRef}
           type="file"
           hidden
-          accept=".inkora,application/vnd.inkora+zip,.pdf,image/*,video/*,audio/*"
+          accept=".inkora,application/vnd.inkora+zip,.pdf,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,video/*,audio/*"
           onChange={handleImportFile}
           disabled={importing}
         />
@@ -363,6 +424,7 @@ export function LibraryHome({
           onQueryChange={setQuery}
           onCreateNote={handleCreateNote}
           onImportFile={handleImportClick}
+          importing={importing}
         />
 
         {/* Library content */}
@@ -376,9 +438,10 @@ export function LibraryHome({
               <h2>اسناد من</h2>
 
               <span>
+                {filteredDocuments.length.toLocaleString("fa-IR")}
+                {" از "}
                 {documents.length.toLocaleString("fa-IR")}
-                {" "}
-                سند ذخیره‌شده
+                {" سند"}
               </span>
             </div>
 
@@ -390,6 +453,7 @@ export function LibraryHome({
           {/* Filters */}
 
           <div className={styles.filters}>
+            <span className={styles.filterLabel}>نمایش:</span>
             {FILTERS.map((item) => (
               <button
                 type="button"
@@ -401,10 +465,20 @@ export function LibraryHome({
                     : styles.filter
                 }
                 aria-pressed={filter === item.id}
+                aria-label={`نمایش ${item.label}`}
               >
                 {item.label}
               </button>
             ))}
+          </div>
+
+          <div className={styles.folderBar}>
+            <div className={styles.folderBarHeading}><strong>پوشه‌ها</strong><button type="button" className={styles.createFolderButton} onClick={() => setFolderDialogOpen(true)}><FolderPlus size={15} />ساخت پوشه</button></div>
+            <div className={styles.folderOptions}>
+              <button type="button" className={selectedFolderId === "all" ? styles.folderOptionActive : styles.folderOption} onClick={() => setSelectedFolderId("all")}><Folder size={15} />همه <i>{documents.length}</i></button>
+              <button type="button" className={selectedFolderId === "unfiled" ? styles.folderOptionActive : styles.folderOption} onClick={() => setSelectedFolderId("unfiled")}>بدون پوشه <i>{documents.filter((document) => !document.folderId).length}</i></button>
+              {folders.map((folder) => <div className={styles.folderOptionWrap} key={folder.id}><button type="button" className={selectedFolderId === folder.id ? styles.folderOptionActive : styles.folderOption} onClick={() => setSelectedFolderId(folder.id)}><span className={styles.folderSwatch} style={getFolderPattern(folder.patternIndex, folder.color)}><Folder size={13} /></span>{folder.name}<i>{documents.filter((document) => document.folderId === folder.id).length}</i></button><button type="button" className={styles.deleteFolderButton} title={`حذف پوشه ${folder.name}`} aria-label={`حذف پوشه ${folder.name}`} onClick={() => void deleteDocumentFolder(folder.id).then(() => refresh()).then(() => { if (selectedFolderId === folder.id) setSelectedFolderId("all"); toast.success("پوشه حذف شد؛ اسناد حفظ شدند."); }).catch(() => toast.error("حذف پوشه ناموفق بود."))}><Trash2 size={13} /></button></div>)}
+            </div>
           </div>
 
           {/* Loading state */}
@@ -438,6 +512,7 @@ export function LibraryHome({
               <EmptyLibrary
                 onCreateNote={handleCreateNote}
                 onImportFile={handleImportClick}
+                importing={importing}
               />
             )}
 
@@ -447,8 +522,20 @@ export function LibraryHome({
             !error &&
             documents.length > 0 &&
             filteredDocuments.length === 0 && (
-              <div className={styles.message}>
-                سندی با این مشخصات پیدا نشد.
+              <div className={styles.noResults}>
+                <Search size={22} />
+                <strong>سندی با این مشخصات پیدا نشد</strong>
+                <span>عبارت جستجو یا فیلتر انتخاب‌شده را تغییر بده.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                    setSelectedFolderId("all");
+                  }}
+                >
+                  پاک‌کردن جستجو و فیلتر
+                </button>
               </div>
             )}
 
@@ -462,13 +549,17 @@ export function LibraryHome({
                   <DocumentCard
                     key={document.id}
                     document={document}
+                    folder={folders.find((folder) => folder.id === document.folderId)}
+                    folders={folders}
+                    onRename={() => { setRenameRequest(document); setRenameTitle(document.title); }}
+                    onMoveToFolder={(folderId) => void moveDocumentToFolder(document.id, folderId).then(() => refresh()).then(() => toast.success("سند به‌روزرسانی شد.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "انتقال سند ناموفق بود."))}
 
                     onOpen={() =>
                       handleOpenDocument(document.id)
                     }
 
                     onDelete={() =>
-                      void handleDelete(document.id)
+                      setDeleteRequest(document)
                     }
                   />
                 ))}
@@ -501,6 +592,11 @@ export function LibraryHome({
         onCreate={handleSaveNote}
       />
 
+      {folderDialogOpen && <div className={styles.folderDialogBackdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) setFolderDialogOpen(false); }}><form className={styles.folderDialog} onSubmit={(event) => void handleCreateFolder(event)}><header><div><span>کتابخانهٔ شخصی</span><h2>ساخت پوشه</h2></div><button type="button" onClick={() => setFolderDialogOpen(false)} aria-label="بستن"><X size={18} /></button></header><label className={styles.folderNameField}>نام پوشه<input autoFocus maxLength={40} value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="مثلاً درس زیست‌شناسی" /></label><strong>رنگ پوشه <small>۲۰ رنگ</small></strong><div className={styles.folderColorGrid}>{FOLDER_COLORS.map((color) => <button type="button" key={color} className={folderColor === color ? styles.folderColorSelected : styles.folderColor} style={{ backgroundColor: color }} onClick={() => setFolderColor(color)} aria-label={`انتخاب رنگ ${color}`} />)}</div><strong>طرح روی پوشه <small>۲۰ طرح</small></strong><div className={styles.folderPatternGrid}>{FOLDER_PATTERN_NAMES.map((name, index) => <button type="button" key={name} className={folderPattern === index ? styles.folderPatternSelected : styles.folderPattern} onClick={() => setFolderPattern(index)}><span style={getFolderPattern(index, folderColor)} /><small>{name}</small></button>)}</div><button type="submit" className={styles.folderSubmit}><FolderPlus size={16} />ساخت پوشه</button></form></div>}
+      {folderDialogOpen && <div className={styles.folderDialogBackdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) setFolderDialogOpen(false); }}><form className={styles.folderDialog} onSubmit={(event) => void handleCreateFolder(event)}><header><div><span>کتابخانهٔ شخصی</span><h2>ساخت پوشه</h2></div><button type="button" onClick={() => setFolderDialogOpen(false)} aria-label="بستن"><X size={18} /></button></header><label className={styles.folderNameField}>نام پوشه<input autoFocus maxLength={40} value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="مثلاً درس زیست‌شناسی" /></label><strong>رنگ پوشه <small>۲۰ رنگ</small></strong><div className={styles.folderColorGrid}>{FOLDER_COLORS.map((color) => <button type="button" key={color} className={folderColor === color ? styles.folderColorSelected : styles.folderColor} style={{ backgroundColor: color }} onClick={() => setFolderColor(color)} aria-label={`انتخاب رنگ ${color}`} />)}</div><strong>طرح روی پوشه <small>۲۰ طرح</small></strong><div className={styles.folderPatternGrid}>{FOLDER_PATTERN_NAMES.map((name, index) => <button type="button" key={name} className={folderPattern === index ? styles.folderPatternSelected : styles.folderPattern} onClick={() => setFolderPattern(index)}><span style={getFolderPattern(index, folderColor)} /><small>{name}</small></button>)}</div><button type="submit" className={styles.folderSubmit}><FolderPlus size={16} />ساخت پوشه</button></form></div>}
+
+      {renameRequest && <div className={styles.folderDialogBackdrop} onMouseDown={(event) => { if (event.target === event.currentTarget && !renaming) setRenameRequest(null); }}><form className={styles.folderDialog} onSubmit={(event) => void handleRenameDocument(event)}><header><div><span>{renameRequest.kind === "note" ? "یادداشت" : "فایل"}</span><h2>تغییر نام سند</h2></div><button type="button" onClick={() => setRenameRequest(null)} aria-label="بستن"><X size={18} /></button></header><label className={styles.folderNameField}>نام تازه<input autoFocus maxLength={120} value={renameTitle} onChange={(event) => setRenameTitle(event.target.value)} /></label><p className={styles.renameHelp}>نام فایل اصلی هم‌زمان به‌روزرسانی می‌شود؛ پسوند فایل حفظ خواهد شد.</p><button type="submit" className={styles.folderSubmit} disabled={renaming}>{renaming ? "در حال ذخیره…" : "ذخیرهٔ نام"}</button></form></div>}
+
       {mergeRequest && (
         <DocumentMergeDialog
           key={
@@ -513,6 +609,66 @@ export function LibraryHome({
           onClose={() => setMergeRequest(null)}
           onApply={handleApplyMerge}
         />
+      )}
+
+      {deleteRequest && (
+        <div
+          className={styles.deleteOverlay}
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !deleting
+            ) {
+              setDeleteRequest(null);
+            }
+          }}
+        >
+          <section
+            ref={deleteDialogRef}
+            className={styles.deleteDialog}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-document-title"
+            aria-describedby="delete-document-description"
+            dir="rtl"
+          >
+            <button
+              type="button"
+              className={styles.closeDeleteDialog}
+              onClick={() => setDeleteRequest(null)}
+              aria-label="بستن"
+              disabled={deleting}
+            >
+              <X size={18} />
+            </button>
+            <span className={styles.deleteIcon}>
+              <Trash2 size={21} />
+            </span>
+            <h2 id="delete-document-title">حذف سند؟</h2>
+            <p id="delete-document-description">
+              «{deleteRequest.title}» و فایل‌های وابسته‌اش برای همیشه از این دستگاه حذف می‌شوند.
+            </p>
+            <div className={styles.deleteActions}>
+              <button
+                type="button"
+                className={styles.cancelDelete}
+                onClick={() => setDeleteRequest(null)}
+                disabled={deleting}
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                className={styles.confirmDelete}
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+              >
+                <Trash2 size={15} />
+                {deleting ? "در حال حذف..." : "حذف سند"}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </>
   );

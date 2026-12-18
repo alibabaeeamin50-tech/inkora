@@ -64,6 +64,13 @@
   color: #E47B69;
 }
 
+.pptx {
+  background:
+    radial-gradient(circle at 75% 20%, #FFD9C9, transparent 38%),
+    #FFF0E8;
+  color: #D75A36;
+}
+
 .image {
   background: #E9F5F1;
   color: #3DAA90;
@@ -220,3 +227,7 @@
 .footer {
   border-color: var(--border);
 }
+.folderChip { width:fit-content; max-width:100%; overflow:hidden; padding:4px 8px; border:1px solid; border-radius:999px; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.renameButton { width:28px; height:28px; display:grid; place-items:center; color:var(--text-secondary); background:transparent; border:1px solid var(--border); border-radius:8px; cursor:pointer; }
+.renameButton:hover { color:#a397ff; border-color:#8b7bff; }
+.folderSelect { max-width:118px; min-height:28px; padding:4px 6px; color:var(--text-secondary); background:var(--surface); border:1px solid var(--border); border-radius:8px; font:inherit; font-size:8px; }

@@ -2,6 +2,7 @@ import type {
   ShapeElement,
   Point
 } from "../../documents/models/element.types";
+import { SHAPE_DESIGNS } from "../../shapes/models/shapeCatalog";
 
 function traceVertices(
   context: CanvasRenderingContext2D,
@@ -169,6 +170,9 @@ export function drawShape(
     strokeWidth,
     vertices
   } = element;
+  const design = SHAPE_DESIGNS.find(
+    (item) => item.id === element.designId
+  );
 
   const width = Math.max(1, size.width);
   const height = Math.max(1, size.height);
@@ -236,11 +240,26 @@ export function drawShape(
 
   context.fillStyle = fill;
   context.strokeStyle = stroke;
-  context.lineWidth = strokeWidth;
+  context.lineWidth = strokeWidth * (design?.strokeScale ?? 1);
   context.lineJoin = "round";
   context.lineCap = "round";
+  context.globalAlpha = design?.opacity ?? 1;
+  context.setLineDash(
+    design?.lineStyle === "dashed"
+      ? [10, 6]
+      : design?.lineStyle === "dotted"
+        ? [2, 6]
+        : []
+  );
+  if (design?.shadowBlur) {
+    context.shadowColor = stroke;
+    context.shadowBlur = design.shadowBlur;
+  }
 
-  if (fill !== "transparent") {
+  if (
+    fill !== "transparent" &&
+    design?.fillMode !== "outline"
+  ) {
     context.fill();
   }
 

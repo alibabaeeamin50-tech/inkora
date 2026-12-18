@@ -39,13 +39,15 @@ import { DocumentIconLayer } from
 import { RoadmapLayer } from
   "../../roadmaps/components/RoadmapLayer";
 
-  
+import { PptxPageBackground } from
+  "../../pptx/components/PptxPageBackground";
 
 import { nanoid } from "nanoid";
 
 import {
   MoveDiagonal,
   Pencil,
+  Copy,
   Trash2,
   GitBranch,
   Link2,
@@ -105,7 +107,8 @@ import { recognizeStroke } from "../engine/shapeRecognizer";
 
 import {
   findElementAtPoint,
-  findElementsInsidePolygon,
+  findElementsInsideBounds,
+  duplicateElements,
   getBoundsForElements,
   getElementBounds,
   resizeElementToBounds,
@@ -189,6 +192,11 @@ interface PageSurfaceProps {
     element: DocumentElement
   ) => void;
 
+  onAddElements: (
+    pageId: string,
+    elements: DocumentElement[]
+  ) => void;
+
   onUpdateElement: (
   pageId: string,
   elementId: string,
@@ -224,6 +232,11 @@ interface PageSurfaceProps {
   onDeleteElement: (
     pageId: string,
     elementId: string
+  ) => void;
+
+  onEditElement?: (
+    pageId: string,
+    element: DocumentElement
   ) => void;
 
   onDeleteElements: (
@@ -284,10 +297,11 @@ interface SelectionAction {
   lastPoint: InkPoint;
 }
 
-interface LassoAction {
-  kind: "lasso";
+interface SelectionAreaAction {
+  kind: "selection-area";
   pointerId: number;
-  points: InkPoint[];
+  startPoint: InkPoint;
+  lastPoint: InkPoint;
 }
 
 interface ResizeAction {
@@ -305,7 +319,7 @@ type ActiveAction =
   | StrokeAction
   | EraserAction
   | SelectionAction
-  | LassoAction
+  | SelectionAreaAction
   | ResizeAction;
 
 function getActionPreviewBounds(
@@ -328,9 +342,9 @@ function getActionPreviewBounds(
   } else if (action.kind === "eraser") {
     points = action.points.slice(-1);
     padding = action.size / 2 + 4;
-  } else if (action.kind === "lasso") {
-    points = action.points;
-    padding = 8;
+  } else if (action.kind === "selection-area") {
+    points = [action.startPoint, action.lastPoint];
+    padding = 1;
   } else {
     return null;
   }
@@ -557,6 +571,8 @@ export function PageSurface({
   autoShapeRecognition,
   onUpdateElement,
   onAddElement,
+  onAddElements,
+  onEditElement,
   onErase,
   onMoveElement,
   onMoveElements,
@@ -631,7 +647,7 @@ export function PageSurface({
   const [dragOffset, setDragOffset] =
     useState({ x: 0, y: 0 });
 
-  const handlePdfHeight = useCallback(
+  const handleDocumentPageHeight = useCallback(
     (height: number) => {
       setPageHeight(Math.ceil(height));
     },
@@ -642,6 +658,10 @@ export function PageSurface({
     document.kind === "pdf" &&
     Boolean(document.source) &&
     page.pdfPageIndex !== undefined;
+  const isPptxPage =
+    document.kind === "pptx" &&
+    Boolean(document.source) &&
+    page.pptxSlideIndex !== undefined;
 
     // ----------------------------------------
 // EXPANDING CANVAS BOUNDS
@@ -1120,19 +1140,18 @@ const renderActiveAction = useCallback(() => {
     }
   }
 
-  if (action.kind === "lasso" && action.points.length > 1) {
-    context.beginPath();
-    context.moveTo(action.points[0].x, action.points[0].y);
-    for (const point of action.points.slice(1)) {
-      context.lineTo(point.x, point.y);
-    }
-    context.closePath();
+  if (action.kind === "selection-area") {
+    const left = Math.min(action.startPoint.x, action.lastPoint.x);
+    const top = Math.min(action.startPoint.y, action.lastPoint.y);
+    const width = Math.abs(action.lastPoint.x - action.startPoint.x);
+    const height = Math.abs(action.lastPoint.y - action.startPoint.y);
+
     context.fillStyle = "rgba(105, 92, 250, 0.08)";
     context.strokeStyle = "#695CFA";
     context.lineWidth = 1.5;
     context.setLineDash([6, 4]);
-    context.fill();
-    context.stroke();
+    context.fillRect(left, top, width, height);
+    context.strokeRect(left, top, width, height);
   }
 
   context.restore();
@@ -1339,9 +1358,10 @@ const handlePointerDown = (
       event.stopPropagation();
       surface.setPointerCapture(event.pointerId);
       activeActionRef.current = {
-        kind: "lasso",
+        kind: "selection-area",
         pointerId: event.pointerId,
-        points: [point]
+        startPoint: point,
+        lastPoint: point
       };
       schedulePreview();
       return;
@@ -1444,6 +1464,12 @@ const handlePointerDown = (
   originY
 )
 
+if (active.kind === "selection-area") {
+  active.lastPoint = point;
+  schedulePreview();
+  return;
+}
+
     // --------------------------------------
     // MOVE SELECTED ELEMENT
     // --------------------------------------
@@ -1530,21 +1556,24 @@ const handlePointerDown = (
 
     event.preventDefault();
 
-    if (active.kind === "lasso") {
-      addUniquePoint(
-        active.points,
-        createPoint(
-          event.nativeEvent,
-          event.currentTarget.getBoundingClientRect(),
-          surfaceWidth,
-          surfaceHeight,
-          originX,
-          originY
-        )
+    if (active.kind === "selection-area") {
+      active.lastPoint = createPoint(
+        event.nativeEvent,
+        event.currentTarget.getBoundingClientRect(),
+        surfaceWidth,
+        surfaceHeight,
+        originX,
+        originY
       );
       activeActionRef.current = null;
+      const selectionBounds = {
+        x: Math.min(active.startPoint.x, active.lastPoint.x),
+        y: Math.min(active.startPoint.y, active.lastPoint.y),
+        width: Math.abs(active.lastPoint.x - active.startPoint.x),
+        height: Math.abs(active.lastPoint.y - active.startPoint.y)
+      };
       setSelection(
-        findElementsInsidePolygon(page.elements, active.points)
+        findElementsInsideBounds(page.elements, selectionBounds)
           .filter((element) => !element.locked)
           .map((element) => element.id)
       );
@@ -2028,7 +2057,7 @@ return (
       <PageLineLayer
         config={page.background.lineStyle}
         marginRight={
-          isPdfPage
+          isPdfPage || isPptxPage
             ? 55
             : horizontalScrollExtent + 55
         }
@@ -2071,7 +2100,21 @@ return (
             attachmentId={document.source.attachmentId}
             pageIndex={page.pdfPageIndex!}
             logicalWidth={PAGE_WIDTH}
-            onHeightChange={handlePdfHeight}
+            onHeightChange={handleDocumentPageHeight}
+          />
+        )}
+
+        {isPptxPage &&
+          document.source &&
+          page.pptxSlideIndex !== undefined && (
+          <PptxPageBackground
+            documentId={document.id}
+            attachmentId={document.source.attachmentId}
+            pageId={page.id}
+            slideIndex={page.pptxSlideIndex}
+            logicalWidth={PAGE_WIDTH}
+            onHeightChange={handleDocumentPageHeight}
+            onAddElements={onAddElements}
           />
         )}
 
@@ -2230,7 +2273,7 @@ return (
                 <button
                   type="button"
                   className={styles.selectionEdit}
-                  title="ویرایش اندازه و جزئیات عنصر"
+                  title="بازکردن پنل ویرایش این عنصر"
                   aria-label="ویرایش عنصر انتخاب‌شده"
                   aria-expanded={editPanelOpen}
                   disabled={Boolean(selectedElement.locked)}
@@ -2239,6 +2282,24 @@ return (
                   }
                   onClick={(event) => {
                     event.stopPropagation();
+                    if (
+                      onEditElement &&
+                      [
+                        "shape",
+                        "table",
+                        "chart",
+                        "diagram",
+                        "timeline",
+                        "roadmap",
+                        "text-card",
+                        "icon"
+                      ].includes(selectedElement.type)
+                    ) {
+                      setEditPanelOpen(false);
+                      onEditElement(page.id, selectedElement);
+                      return;
+                    }
+
                     const shouldOpen = !editPanelOpen;
                     setEditPanelOpen(shouldOpen);
 
@@ -2268,6 +2329,32 @@ return (
                   <span>ویرایش</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className={styles.selectionCopy}
+                title="ساخت یک کپی از موارد انتخاب‌شده"
+                aria-label="کپی موارد انتخاب‌شده"
+                onPointerDown={(event) =>
+                  event.stopPropagation()
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const duplicates = duplicateElements(
+                    selectedElements,
+                    page.elements
+                  );
+                  onAddElements(page.id, duplicates);
+                  setSelection(
+                    duplicates.map((element) => element.id)
+                  );
+                  setResizePreview(null);
+                  setDragOffset({ x: 0, y: 0 });
+                }}
+              >
+                <Copy size={13} />
+                <span>کپی</span>
+              </button>
 
               {selectedElements.length === 1 &&
                 selectedElement &&

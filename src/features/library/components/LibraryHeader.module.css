@@ -15,6 +15,24 @@
   gap: 20px;
 }
 
+.context {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.context > span {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: var(--surface-soft);
+  border-radius: 10px;
+}
+
 .actions {
   display: flex;
   align-items: center;
@@ -50,6 +68,19 @@
 .importButton:hover {
   border-color: var(--brand) !important;
   color: var(--brand);
+}
+
+.importButton:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .createButton {
@@ -155,15 +186,27 @@
 
 @media (max-width: 430px) {
   .top {
-    align-items: flex-start;
-    flex-direction: column;
+    align-items: center;
   }
 
   .actions {
-    width: 100%;
+    gap: 7px;
   }
 
-  .actions button {
+  .actions > button:first-child {
+    flex: 0 0 41px;
+  }
+
+  .actions > .importButton,
+  .actions > .createButton {
+    min-width: 0;
     flex: 1;
+    padding-inline: 8px;
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .context strong {
+    display: none;
   }
 }

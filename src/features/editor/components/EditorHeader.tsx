@@ -1,6 +1,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   type FormEvent
 } from "react";
@@ -18,7 +19,9 @@ import {
   Maximize,
   Hand,
   PenLine,
-  Move
+  Move,
+  PanelsTopLeft,
+  FilePlus2
 } from "lucide-react";
 
 import type {
@@ -32,7 +35,8 @@ import {
 
 import type {
   DocumentPage,
-  PageBackground
+  PageBackground,
+  DocumentKind
 } from "../../documents/models/document.types";
 
 import type {
@@ -62,7 +66,7 @@ import styles from "./EditorHeader.module.css";
 interface EditorHeaderProps {
   title: string;
 
-  kind: "note" | "pdf";
+  kind: DocumentKind;
 
   saveStatus: EditorSaveStatus;
 
@@ -93,6 +97,12 @@ interface EditorHeaderProps {
   onRedo: () => void;
 
   onAddPage: () => void;
+
+  pageNavigatorOpen?: boolean;
+  onTogglePageNavigator?: () => void;
+  onAppendPdf?: (file: File) => void;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 
   onZoomChange: (zoom: number) => void;
 
@@ -148,12 +158,18 @@ onApplyBackground,
   onUndo,
   onRedo,
   onAddPage,
+  pageNavigatorOpen = false,
+  onTogglePageNavigator = () => undefined,
+  onAppendPdf = () => undefined,
+  fullscreen = false,
+  onToggleFullscreen = () => undefined,
   onZoomChange,
   onScrollExtentChange,
   onToolbarPositionChange,
   onToolbarSizeChange,
   onInteractionModeChange
 }: EditorHeaderProps) {
+  const appendPdfInputRef = useRef<HTMLInputElement>(null);
   const [horizontalExtentDraft, setHorizontalExtentDraft] =
     useState(String(horizontalScrollExtent));
 
@@ -245,7 +261,11 @@ onApplyBackground,
           <strong>{title}</strong>
 
           <span>
-            {kind === "pdf" ? "سند PDF" : "یادداشت"}
+            {kind === "pdf"
+              ? "سند PDF"
+              : kind === "pptx"
+                ? "پاورپوینت"
+                : "یادداشت"}
           </span>
         </div>
       </div>
@@ -253,6 +273,7 @@ onApplyBackground,
       {/* EDITOR CONTROLS */}
 
       <div className={styles.actions}>
+        <button type="button" className={styles.iconButton} onClick={onToggleFullscreen} title={fullscreen ? "نمایش نوار ابزار" : "تمام صفحه"} aria-label={fullscreen ? "نمایش نوار ابزار" : "تمام صفحه"}><Maximize size={16} /></button>
         <div
           className={`${styles.saveStatus} ${
             saveStatus === "error" ? styles.saveError : ""
@@ -522,6 +543,11 @@ onApplyBackground,
           <Plus size={17} />
           <span>صفحه</span>
         </button>
+
+        <button type="button" className={`${styles.pageNavigationButton} ${pageNavigatorOpen ? styles.pageNavigationActive : ""}`} onClick={onTogglePageNavigator} title="نمایش نوار صفحه‌ها"><PanelsTopLeft size={16} /><span>صفحه‌ها</span></button>
+
+        <button type="button" className={styles.appendPdfButton} onClick={() => appendPdfInputRef.current?.click()} title="افزودن صفحه‌های PDF به انتهای سند"><FilePlus2 size={16} /><span>افزودن PDF</span></button>
+        <input ref={appendPdfInputRef} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onAppendPdf(file); event.target.value = ""; }} />
       </div>
     </header>
   );

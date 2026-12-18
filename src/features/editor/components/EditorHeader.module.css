@@ -370,11 +370,24 @@
 @media (max-width: 600px) {
   .header {
     padding: 8px;
+    flex-wrap: wrap;
   }
 
-  .documentInfo,
-  .actions {
+  .documentInfo {
     gap: 5px;
+  }
+
+  .actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+
+  .actions > * {
+    flex: 0 0 auto;
   }
 
   .saveStatus span,
@@ -390,3 +403,7 @@
     padding-inline: 8px;
   }
 }
+.pageNavigationButton,.pageNavigationActive,.appendPdfButton { min-height:34px; display:inline-flex; align-items:center; gap:6px; padding:0 9px; color:var(--text-secondary); background:var(--background); border:1px solid var(--border); border-radius:9px; font:inherit; font-size:9px; white-space:nowrap; cursor:pointer; }
+.pageNavigationButton:hover,.pageNavigationActive { color:#b6aeff; background:color-mix(in srgb,#8b7bff 12%,var(--surface)); border-color:color-mix(in srgb,#8b7bff 45%,var(--border)); }
+.appendPdfButton { color:#b6aeff; background:color-mix(in srgb,#8b7bff 8%,var(--surface)); border-color:color-mix(in srgb,#8b7bff 30%,var(--border)); }
+@media(max-width:900px) { .pageNavigationButton span,.pageNavigationActive span,.appendPdfButton span { display:none; } .pageNavigationButton,.pageNavigationActive,.appendPdfButton { width:34px; justify-content:center; padding:0; } }

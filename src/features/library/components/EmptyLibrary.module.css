@@ -125,3 +125,16 @@
   background: var(--surface);
   border: 1px solid var(--border);
 }
+
+.import:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

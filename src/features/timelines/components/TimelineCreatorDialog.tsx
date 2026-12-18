@@ -13,32 +13,48 @@ import styles from "./TimelineCreatorDialog.module.css";
 
 interface TimelineCreatorDialogProps {
   pages: Pick<DocumentPage, "id" | "pageNumber">[];
+  initialPageId?: string;
+  initialElement?: TimelineElement;
   onClose: () => void;
   onCreate: (pageId: string, element: TimelineElement) => void;
 }
 
 export function TimelineCreatorDialog({
   pages,
+  initialPageId,
+  initialElement,
   onClose,
   onCreate
 }: TimelineCreatorDialogProps) {
   const dialogRef = useDialogAccessibility<HTMLElement>(true, onClose);
-  const [pageId, setPageId] = useState(pages[0]?.id ?? "");
-  const [title, setTitle] = useState("برنامه زمانی");
-  const [eventTitle, setEventTitle] = useState("شروع");
-  const [phase, setPhase] = useState("");
-  const [date, setDate] = useState("");
+  const [pageId, setPageId] = useState(
+    initialPageId ?? pages[0]?.id ?? ""
+  );
+  const [title, setTitle] = useState(
+    initialElement?.title ?? "برنامه زمانی"
+  );
+  const [eventTitle, setEventTitle] = useState(
+    initialElement?.entries[0]?.title ?? "شروع"
+  );
+  const [phase, setPhase] = useState(
+    initialElement?.entries[0]?.phase ?? ""
+  );
+  const [date, setDate] = useState(
+    initialElement?.entries[0]?.date ?? ""
+  );
   const [designId, setDesignId] =
-    useState<TimelineElement["designId"]>("classic");
+    useState<TimelineElement["designId"]>(
+      initialElement?.designId ?? "classic"
+    );
   const [colorId, setColorId] =
-    useState<TimelineElement["colorId"]>("violet");
+    useState<TimelineElement["colorId"]>(
+      initialElement?.colorId ?? "violet"
+    );
 
   const handleCreate = () => {
     if (!pageId || !title.trim() || !eventTitle.trim()) return;
 
-    onCreate(
-      pageId,
-      createTimeline(
+    const timeline = createTimeline(
         title.trim(),
         {
           title: eventTitle.trim(),
@@ -48,7 +64,29 @@ export function TimelineCreatorDialog({
         },
         designId,
         colorId
-      )
+    );
+    onCreate(
+      pageId,
+      initialElement
+        ? {
+            ...initialElement,
+            title: title.trim(),
+            entries: initialElement.entries.length
+              ? initialElement.entries.map((entry, index) =>
+                  index === 0
+                    ? {
+                        ...entry,
+                        title: eventTitle.trim(),
+                        phase: phase.trim(),
+                        date
+                      }
+                    : entry
+                )
+              : timeline.entries,
+            designId,
+            colorId
+          }
+        : timeline
     );
     onClose();
   };
@@ -72,7 +110,9 @@ export function TimelineCreatorDialog({
           <div className={styles.heading}>
             <span className={styles.icon}><CalendarRange size={21} /></span>
             <div>
-              <h2 id="timeline-dialog-title">ساخت تایم‌لاین عمودی</h2>
+              <h2 id="timeline-dialog-title">
+                {initialElement ? "ویرایش تایم‌لاین" : "ساخت تایم‌لاین عمودی"}
+              </h2>
               <p>عنوان، رویداد آغازین و ظاهر تایم‌لاین را انتخاب کن.</p>
             </div>
           </div>
@@ -89,7 +129,11 @@ export function TimelineCreatorDialog({
             </label>
             <label className={styles.field}>
               <span>صفحه مقصد</span>
-              <select value={pageId} onChange={(event) => setPageId(event.target.value)}>
+              <select
+                value={pageId}
+                disabled={Boolean(initialElement)}
+                onChange={(event) => setPageId(event.target.value)}
+              >
                 {pages.map((page) => (
                   <option key={page.id} value={page.id}>
                     صفحه {page.pageNumber.toLocaleString("fa-IR")}
@@ -152,7 +196,7 @@ export function TimelineCreatorDialog({
             disabled={!pageId || !title.trim() || !eventTitle.trim()}
           >
             <CalendarRange size={16} />
-            ایجاد تایم‌لاین
+            {initialElement ? "ذخیره تغییرها" : "ایجاد تایم‌لاین"}
           </button>
         </footer>
       </section>

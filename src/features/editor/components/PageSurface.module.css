@@ -221,7 +221,7 @@
 .selectionEdit {
   position: absolute;
   top: -16px;
-  inset-inline-end: 20px;
+  inset-inline-end: 78px;
   min-height: 29px;
 
   display: inline-flex;
@@ -257,10 +257,38 @@
   cursor: not-allowed;
 }
 
+.selectionCopy {
+  position: absolute;
+  top: -16px;
+  inset-inline-end: 18px;
+  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  color: #5749e8;
+  background: white;
+  border: 1px solid rgba(105, 92, 250, .3);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 3px 10px rgba(0,0,0,.12);
+}
+
+.selectionCopy:hover {
+  color: white;
+  background: #695CFA;
+}
+
 .selectionLink {
   position: absolute;
   top: -16px;
-  inset-inline-end: 108px;
+  inset-inline-end: 154px;
   min-height: 29px;
 
   display: inline-flex;
@@ -288,7 +316,7 @@
 .selectionRoadmap {
   position: absolute;
   top: -16px;
-  inset-inline-end: 194px;
+  inset-inline-end: 240px;
   min-height: 29px;
 
   display: inline-flex;

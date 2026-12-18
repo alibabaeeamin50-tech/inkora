@@ -21,6 +21,7 @@ import type {
 } from "../../documents/models/document.types";
 
 import type {
+  DocumentElement,
   IconElement
 } from "../../documents/models/element.types";
 
@@ -115,6 +116,7 @@ describe("PageSurface selection", () => {
     };
     const onLinkElements = vi.fn();
     const onOpenRoadmaps = vi.fn();
+    const onEditElement = vi.fn();
     const { container } = render(
       <PageSurface
         document={document}
@@ -136,6 +138,7 @@ describe("PageSurface selection", () => {
         eraserSize={24}
         autoShapeRecognition={false}
         onAddElement={vi.fn()}
+        onAddElements={vi.fn()}
         onUpdateElement={vi.fn()}
         onErase={vi.fn()}
         onMoveElement={vi.fn()}
@@ -143,6 +146,7 @@ describe("PageSurface selection", () => {
         onUpdateElements={vi.fn()}
         onDeleteElement={vi.fn()}
         onDeleteElements={vi.fn()}
+        onEditElement={onEditElement}
         onLinkElements={onLinkElements}
         onUnlinkElements={vi.fn()}
         onNavigateToElement={vi.fn()}
@@ -215,9 +219,16 @@ describe("PageSurface selection", () => {
       "icon-first",
       "icon-second"
     );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "ویرایش عنصر انتخاب‌شده"
+      })
+    );
+    expect(onEditElement).toHaveBeenCalledWith("page-1", first);
   });
 
-  it("lassos fully enclosed elements and supports moving the group", () => {
+  it("selects fully enclosed elements with a rectangle and supports moving the group", () => {
     const createIcon = (
       id: string,
       x: number,
@@ -253,6 +264,9 @@ describe("PageSurface selection", () => {
       schemaVersion: 1
     };
     const onMoveElements = vi.fn();
+    const onAddElements = vi.fn(
+      (_pageId: string, _elements: DocumentElement[]) => {}
+    );
     const { container } = render(
       <PageSurface
         document={document}
@@ -274,6 +288,7 @@ describe("PageSurface selection", () => {
         eraserSize={24}
         autoShapeRecognition={false}
         onAddElement={vi.fn()}
+        onAddElements={onAddElements}
         onUpdateElement={vi.fn()}
         onErase={vi.fn()}
         onMoveElement={vi.fn()}
@@ -311,22 +326,20 @@ describe("PageSurface selection", () => {
     });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 
-    const lassoPath = [
+    const selectionPath = [
       [30, 30],
       [100, 30],
-      [100, 100],
-      [30, 100],
-      [30, 30]
+      [100, 100]
     ];
     fireEvent.pointerDown(background, {
       pointerId: 1,
       pointerType: "pen",
       button: 0,
-      clientX: lassoPath[0][0],
-      clientY: lassoPath[0][1]
+      clientX: selectionPath[0][0],
+      clientY: selectionPath[0][1]
     });
-    for (const [clientX, clientY] of lassoPath.slice(1, -1)) {
-      fireEvent.pointerMove(background, {
+    for (const [clientX, clientY] of selectionPath.slice(1, -1)) {
+      fireEvent.pointerMove(board, {
         pointerId: 1,
         pointerType: "pen",
         button: 0,
@@ -334,12 +347,12 @@ describe("PageSurface selection", () => {
         clientY
       });
     }
-    fireEvent.pointerUp(background, {
+    fireEvent.pointerUp(board, {
       pointerId: 1,
       pointerType: "pen",
       button: 0,
-      clientX: lassoPath[4][0],
-      clientY: lassoPath[4][1]
+      clientX: selectionPath[2][0],
+      clientY: selectionPath[2][1]
     });
 
     const groupHandle = screen.getByRole("button", {
@@ -375,6 +388,19 @@ describe("PageSurface selection", () => {
       expect.closeTo(15),
       expect.closeTo(25)
     );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "کپی موارد انتخاب‌شده"
+      })
+    );
+    const [, copiedElements] = onAddElements.mock.calls[0];
+    expect(copiedElements).toHaveLength(2);
+    expect(copiedElements.map((element) => element.id)).not.toEqual([
+      "icon-1",
+      "icon-2"
+    ]);
+    expect(copiedElements[0].position).toEqual({ x: 74, y: 74 });
   });
 
   it("moves canvas-rendered icons when dragging from the page background", () => {
@@ -433,6 +459,7 @@ describe("PageSurface selection", () => {
         eraserSize={24}
         autoShapeRecognition={false}
         onAddElement={vi.fn()}
+        onAddElements={vi.fn()}
         onUpdateElement={vi.fn()}
         onErase={vi.fn()}
         onMoveElement={onMoveElement}
@@ -546,6 +573,7 @@ describe("PageSurface drawing", () => {
         eraserSize={24}
         autoShapeRecognition={false}
         onAddElement={onAddElement}
+        onAddElements={vi.fn()}
         onUpdateElement={vi.fn()}
         onErase={vi.fn()}
         onMoveElement={vi.fn()}

@@ -10,6 +10,7 @@ import type {
 import type {
   DocumentElement,
   Point,
+  ShapeDesignId,
   ShapeKind,
   TableColorId,
   TableDesignId,
@@ -39,6 +40,10 @@ import {
   ROADMAP_COLOR_IDS,
   ROADMAP_DESIGN_IDS
 } from "../../roadmaps/models/roadmap.types";
+import {
+  SHAPE_DESIGNS,
+  SHAPE_KINDS
+} from "../../shapes/models/shapeCatalog";
 
 import {
   ensureElementLinkCodes,
@@ -143,14 +148,16 @@ const elementSchema: z.ZodType<DocumentElement> = z.discriminatedUnion("type", [
   }),
   elementBaseSchema.extend({
     type: z.literal("shape"),
-    shapeKind: z.enum([
-      "rectangle", "square", "ellipse", "circle", "triangle",
-      "triangle-equilateral", "triangle-isosceles", "triangle-right",
-      "triangle-scalene", "rhombus", "parallelogram", "trapezoid",
-      "kite", "quadrilateral", "pentagon", "hexagon", "heptagon",
-      "octagon", "star", "heart", "cloud", "speech-bubble", "moon",
-      "lightning"
-    ] satisfies ShapeKind[]),
+    shapeKind: z.custom<ShapeKind>(
+      (value: unknown) =>
+        typeof value === "string" &&
+        SHAPE_KINDS.some((kind) => kind === value)
+    ),
+    designId: z.custom<ShapeDesignId>(
+      (value: unknown) =>
+        typeof value === "string" &&
+        SHAPE_DESIGNS.some((design) => design.id === value)
+    ).optional(),
     vertices: z.array(pointSchema).optional(),
     fill: z.string(),
     stroke: z.string(),
@@ -177,6 +184,7 @@ const elementSchema: z.ZodType<DocumentElement> = z.discriminatedUnion("type", [
     mediaType: z.enum(["image", "video", "audio"]),
     attachmentId: z.string().min(1),
     title: z.string().optional(),
+    embeddedPptxAudio: z.boolean().optional(),
     compact: z.boolean().optional(),
     durationMs: z.number().finite().optional()
   }),
@@ -318,7 +326,7 @@ const pageLineStyleSchema = z.object({
 
 const documentStructureSchema: z.ZodType<DocumentModel> = z.object({
   id: z.string().min(1),
-  kind: z.enum(["note", "pdf"]),
+  kind: z.enum(["note", "pdf", "pptx"]),
   title: z.string(),
   pages: z.array(z.object({
     id: z.string().min(1),
@@ -339,6 +347,7 @@ const documentStructureSchema: z.ZodType<DocumentModel> = z.object({
       vertical: z.number().finite()
     }).optional(),
     pdfPageIndex: z.number().int().nonnegative().optional(),
+    pptxSlideIndex: z.number().int().nonnegative().optional(),
     elements: z.array(elementSchema)
   })),
   source: z.object({

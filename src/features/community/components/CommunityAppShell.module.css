@@ -1,0 +1,572 @@
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 36%),
+    var(--background);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 76px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto minmax(170px, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 10px clamp(16px, 3vw, 42px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brandMark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: linear-gradient(140deg, var(--brand), #a18bff);
+  border-radius: 14px;
+  box-shadow: var(--shadow-brand);
+}
+
+.brand strong,
+.brand small {
+  display: block;
+}
+
+.brand strong {
+  font-size: 15px;
+  letter-spacing: .08em;
+}
+
+.brand small {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.topNavigation {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+
+.navButton,
+.navActive {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: .18s ease;
+}
+
+.navButton:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.navActive {
+  color: var(--brand);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.profileSelect {
+  justify-self: end;
+  max-width: 220px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.profileActions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.notificationAnchor {
+  position: relative;
+}
+
+.notificationButton {
+  position: relative;
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: .16s ease;
+}
+
+.notificationButton:hover,
+.notificationButton[aria-expanded="true"] {
+  color: #438d70;
+  background: color-mix(in srgb, #58ac80 9%, var(--surface));
+  border-color: color-mix(in srgb, #58ac80 28%, var(--border));
+}
+
+.notificationBadge {
+  position: absolute;
+  inset-block-start: -5px;
+  inset-inline-start: -5px;
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  padding: 0 3px;
+  color: white;
+  background: linear-gradient(135deg, #ed9b59, #dd7458);
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  font-size: 7px;
+  font-weight: 700;
+}
+
+.notificationsPanel {
+  position: absolute;
+  z-index: 45;
+  inset-block-start: calc(100% + 10px);
+  inset-inline-start: 0;
+  width: min(360px, calc(100vw - 20px));
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  animation: notifications-enter .16s ease-out both;
+}
+
+.notificationsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notificationsHeader > div {
+  display: grid;
+  gap: 3px;
+}
+
+.notificationsHeader strong {
+  font-size: 12px;
+}
+
+.notificationsHeader small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.notificationsHeader > span {
+  display: flex;
+  gap: 3px;
+}
+
+.notificationsHeader button {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.notificationsHeader button:hover:not(:disabled) {
+  color: #438d70;
+  background: var(--surface-hover);
+}
+
+.notificationsHeader button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.notificationsList {
+  max-height: min(60vh, 480px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+
+.notificationItem,
+.notificationUnread {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 11px;
+  text-align: right;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.notificationItem:hover,
+.notificationUnread:hover {
+  background: var(--surface-hover);
+}
+
+.notificationUnread {
+  background: color-mix(in srgb, #58ac80 7%, var(--surface));
+}
+
+.notificationIcon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #438d70;
+  background: color-mix(in srgb, #58ac80 12%, var(--surface));
+  border-radius: 10px;
+}
+
+.notificationContent {
+  min-width: 0;
+  flex: 1;
+}
+
+.notificationContent strong,
+.notificationContent small,
+.notificationContent time {
+  display: block;
+}
+
+.notificationContent strong {
+  font-size: 9px;
+}
+
+.notificationContent small {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 8px;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notificationContent time {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 7px;
+}
+
+.notificationUnread > i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  background: #5aae7c;
+  border-radius: 50%;
+}
+
+.notificationsEmpty {
+  min-height: 118px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.notificationsEmpty svg {
+  color: #62a980;
+}
+
+.profileIdentity {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.profileIdentity strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileIdentity small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.logoutButton {
+  width: 39px;
+  height: 39px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: .16s ease;
+}
+
+.logoutButton:hover {
+  color: #b42338;
+  background: color-mix(in srgb, #e5485d 7%, var(--surface));
+  border-color: color-mix(in srgb, #e5485d 25%, var(--border));
+}
+
+.main {
+  width: min(1500px, 100%);
+  flex: 1;
+  margin-inline: auto;
+}
+
+.main > :not([data-react-aria-top-layer]) {
+  min-height: calc(100vh - 76px);
+}
+
+.app[data-editor-open="true"] .main {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  flex: 0 0 auto;
+}
+
+.app[data-editor-open="true"] > .topbar { display: none; }
+
+.app[data-editor-open="true"] .main > [data-toolbar-position] {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.app[data-chat-open="true"] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app[data-chat-open="true"] .main {
+  width: 100%;
+  height: calc(100dvh - 76px);
+  min-height: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.app[data-chat-open="true"] .main > :not([data-react-aria-top-layer]) {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.mobileNavigation {
+  display: none;
+}
+
+.state {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--brand);
+  text-align: center;
+}
+
+.state h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+}
+
+.state p,
+.state span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.state button {
+  min-height: 38px;
+  padding: 8px 15px;
+  color: white;
+  background: var(--brand);
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+}
+
+@keyframes notifications-enter {
+  from { opacity: 0; transform: translateY(-5px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    min-height: 66px;
+    grid-template-columns: 1fr auto;
+  }
+
+  .topNavigation {
+    display: none;
+  }
+
+  .main > :not([data-react-aria-top-layer]) {
+    min-height: calc(100vh - 132px);
+    padding-bottom: 142px;
+  }
+
+  .app[data-editor-open="true"] .main {
+    height: calc(100dvh - 66px);
+  }
+
+  .app[data-editor-open="true"] .main > [data-toolbar-position] {
+    height: calc(100dvh - 66px - 78px);
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .app[data-chat-open="true"] .main {
+    height: calc(100dvh - 66px - 80px);
+  }
+
+  .app[data-chat-open="true"] .mobileNavigation {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .mobileNavigation {
+    position: fixed;
+    inset-inline: 10px;
+    bottom: max(72px, calc(64px + env(safe-area-inset-bottom)));
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(18px);
+  }
+
+  .mobileNavButton,
+  .mobileNavActive {
+    min-width: 0;
+    min-height: 49px;
+    display: grid;
+    place-items: center;
+    gap: 2px;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 8px;
+  }
+
+  .mobileNavActive {
+    color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 9%, transparent);
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding-inline: 12px;
+  }
+
+  @media (max-width: 900px) {
+    .app[data-editor-open="true"] .mobileNavigation {
+      bottom: max(8px, env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .notificationsPanel {
+      animation: none;
+    }
+  }
+
+  .brand small {
+    display: none;
+  }
+
+  .profileSelect {
+    max-width: 145px;
+    min-height: 38px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+
+  .notificationButton {
+    width: 37px;
+    height: 37px;
+  }
+
+  .notificationsPanel {
+    inset-inline-start: -70px;
+  }
+
+  .profileIdentity strong {
+    max-width: 82px;
+  }
+
+  .logoutButton {
+    width: 37px;
+    height: 37px;
+  }
+}

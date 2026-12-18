@@ -48,3 +48,9 @@ coverage/
 *.sqlite3
 *.db
 *.db-journal
+
+# Cloudflare local state and local-only secrets
+backend/.wrangler/
+backend/.dev.vars
+backend/.dev.vars.*
+!backend/.dev.vars.example

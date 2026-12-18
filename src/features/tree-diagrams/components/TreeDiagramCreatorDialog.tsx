@@ -26,7 +26,8 @@ import {
 } from "../constants/treeDiagramStyles";
 
 import {
-  createTreeDiagram
+  createTreeDiagram,
+  getTreeSettings
 } from "../services/treeDiagramUtils";
 
 import { useDialogAccessibility } from "../../../shared/hooks/useDialogAccessibility";
@@ -38,6 +39,8 @@ interface TreeDiagramCreatorDialogProps {
     DocumentPage,
     "id" | "pageNumber"
   >[];
+  initialPageId?: string;
+  initialElement?: DiagramElement;
 
   onClose: () => void;
 
@@ -49,6 +52,8 @@ interface TreeDiagramCreatorDialogProps {
 
 export function TreeDiagramCreatorDialog({
   pages,
+  initialPageId,
+  initialElement,
   onClose,
   onCreate
 }: TreeDiagramCreatorDialogProps) {
@@ -56,34 +61,66 @@ export function TreeDiagramCreatorDialog({
     useDialogAccessibility<HTMLElement>(true, onClose);
 
   const [pageId, setPageId] = useState(
-    pages[0]?.id ?? ""
+    initialPageId ?? pages[0]?.id ?? ""
   );
 
   const [rootLabel, setRootLabel] =
-    useState("موضوع اصلی");
+    useState(
+      initialElement?.nodes[0]?.label ??
+        initialElement?.title ??
+        "موضوع اصلی"
+    );
 
   const [direction, setDirection] =
-    useState<TreeDiagramDirection>("vertical");
+    useState<TreeDiagramDirection>(
+      initialElement
+        ? getTreeSettings(initialElement).direction
+        : "vertical"
+    );
 
   const [designId, setDesignId] =
-    useState<TreeDiagramDesignId>("rounded");
+    useState<TreeDiagramDesignId>(
+      initialElement
+        ? getTreeSettings(initialElement).designId
+        : "rounded"
+    );
 
   const [colorId, setColorId] =
-    useState<TreeDiagramColorId>("violet");
+    useState<TreeDiagramColorId>(
+      initialElement
+        ? getTreeSettings(initialElement).colorId
+        : "violet"
+    );
 
   const handleCreate = () => {
     if (!pageId || !rootLabel.trim()) return;
 
-    const diagram = createTreeDiagram(
-      rootLabel.trim()
-    );
+    const diagram = initialElement
+      ? {
+          ...initialElement,
+          title: rootLabel.trim(),
+          nodes: initialElement.nodes.map((node, index) =>
+            index === 0
+              ? { ...node, label: rootLabel.trim() }
+              : node
+          ),
+          settings: {
+            ...getTreeSettings(initialElement),
+            direction,
+            designId,
+            colorId
+          }
+        }
+      : createTreeDiagram(rootLabel.trim());
 
-    diagram.settings = {
-      ...diagram.settings!,
-      direction,
-      designId,
-      colorId
-    };
+    if (!initialElement) {
+      diagram.settings = {
+        ...diagram.settings!,
+        direction,
+        designId,
+        colorId
+      };
+    }
 
     onCreate(pageId, diagram);
     onClose();
@@ -114,7 +151,7 @@ export function TreeDiagramCreatorDialog({
 
             <div>
               <h2 id="tree-dialog-title">
-                ساخت نمودار درختی
+                {initialElement ? "ویرایش نمودار درختی" : "ساخت نمودار درختی"}
               </h2>
 
               <p>
@@ -159,6 +196,7 @@ export function TreeDiagramCreatorDialog({
             <select
               id="tree-page"
               value={pageId}
+              disabled={Boolean(initialElement)}
               onChange={(event) =>
                 setPageId(event.target.value)
               }
@@ -311,7 +349,7 @@ export function TreeDiagramCreatorDialog({
             disabled={!pageId || !rootLabel.trim()}
           >
             <GitBranch size={16} />
-            ایجاد نمودار
+            {initialElement ? "ذخیره تغییرها" : "ایجاد نمودار"}
           </button>
         </footer>
       </section>

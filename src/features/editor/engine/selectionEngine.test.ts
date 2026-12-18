@@ -6,7 +6,8 @@ import type {
 } from "../../documents/models/element.types";
 
 import {
-  findElementsInsidePolygon,
+  duplicateElements,
+  findElementsInsideBounds,
   getBoundsForElements,
   resizeElementToBounds
 } from "./selectionEngine";
@@ -55,15 +56,8 @@ describe("resizeElementToBounds", () => {
   });
 });
 
-describe("lasso selection", () => {
-  const polygon = [
-    { x: 0, y: 0, pressure: 0.5, time: 0 },
-    { x: 100, y: 0, pressure: 0.5, time: 1 },
-    { x: 100, y: 100, pressure: 0.5, time: 2 },
-    { x: 0, y: 100, pressure: 0.5, time: 3 }
-  ];
-
-  it("selects visible elements fully enclosed by the lasso", () => {
+describe("rectangular selection", () => {
+  it("selects visible elements fully enclosed by the selection area", () => {
     const enclosed: ShapeElement = {
       id: "inside",
       type: "shape",
@@ -80,13 +74,16 @@ describe("lasso selection", () => {
     const hidden = { ...enclosed, id: "hidden", hidden: true };
 
     expect(
-      findElementsInsidePolygon([enclosed, outside, hidden], polygon).map(
+      findElementsInsideBounds(
+        [enclosed, outside, hidden],
+        { x: 0, y: 0, width: 100, height: 100 }
+      ).map(
         (element) => element.id
       )
     ).toEqual(["inside"]);
   });
 
-  it("selects complete strokes and calculates the group bounds", () => {
+  it("selects complete strokes and ignores strokes crossing the selection edge", () => {
     const stroke: StrokeElement = {
       id: "stroke",
       type: "stroke",
@@ -117,7 +114,10 @@ describe("lasso selection", () => {
     };
 
     expect(
-      findElementsInsidePolygon([stroke, partlyOutside], polygon).map(
+      findElementsInsideBounds(
+        [stroke, partlyOutside],
+        { x: 0, y: 0, width: 100, height: 100 }
+      ).map(
         (element) => element.id
       )
     ).toEqual(["stroke"]);
@@ -126,6 +126,44 @@ describe("lasso selection", () => {
       y: 6,
       width: 28,
       height: 33
+    });
+  });
+
+  describe("duplicateElements", () => {
+    it("copies a diagram with fresh linked node and edge IDs", () => {
+      const diagram = {
+        id: "diagram",
+        type: "diagram" as const,
+        position: { x: 30, y: 45 },
+        size: { width: 200, height: 150 },
+        rotation: 0,
+        zIndex: 2,
+        nodes: [
+          { id: "root", label: "Root", position: { x: 10, y: 10 } },
+          { id: "child", label: "Child", position: { x: 30, y: 50 } }
+        ],
+        edges: [
+          { id: "edge", source: "root", target: "child" }
+        ]
+      };
+
+      const [copy] = duplicateElements(
+        [diagram],
+        [diagram],
+        20
+      );
+
+      expect(copy.id).not.toBe(diagram.id);
+      expect(copy.position).toEqual({ x: 50, y: 65 });
+      expect(copy.zIndex).toBe(3);
+
+      if (copy.type !== "diagram") {
+        throw new Error("Expected a diagram copy");
+      }
+
+      expect(copy.nodes.map((node) => node.id)).not.toContain("root");
+      expect(copy.edges[0].source).toBe(copy.nodes[0].id);
+      expect(copy.edges[0].target).toBe(copy.nodes[1].id);
     });
   });
 });

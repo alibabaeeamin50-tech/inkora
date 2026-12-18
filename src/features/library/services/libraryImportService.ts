@@ -6,6 +6,12 @@ import {
 } from "pdfjs-dist";
 
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { Presentation } from "pptx-wasm";
+import pptxWasmUrl from "pptx-wasm/wasm?url";
+import {
+  createPptxAudioElements,
+  extractPptxAudioTracks
+} from "../../pptx/services/pptxAudioImport";
 
 import type {
   DocumentModel,
@@ -52,6 +58,19 @@ function createPdfPages(
       elements: []
     })
   );
+}
+
+function createPptxPages(slideCount: number): DocumentPage[] {
+  return Array.from({ length: slideCount }, (_, index) => ({
+    id: nanoid(),
+    pageNumber: index + 1,
+    pptxSlideIndex: index,
+    background: {
+      type: "plain" as const,
+      color: "#FFFFFF"
+    },
+    elements: []
+  }));
 }
 
 function createMediaElement(
@@ -109,6 +128,7 @@ export async function importLocalFile(
 
   const documentId = nanoid();
   const attachmentId = nanoid();
+  const additionalMediaRecords: MediaBlobRecord[] = [];
 
   const now = Date.now();
 
@@ -172,10 +192,53 @@ export async function importLocalFile(
 
     pages: createPdfPages(pageCount)
   };
-}
+} else if (fileInfo.kind === "pptx") {
+  let slideCount: number;
+  let presentation: Presentation | undefined;
+  let audioTracks: Awaited<ReturnType<typeof extractPptxAudioTracks>> = [];
 
-      
-   else {
+  try {
+    presentation = await Presentation.open(file, {
+      wasm: pptxWasmUrl
+    });
+    slideCount = presentation.slideCount;
+    audioTracks = await extractPptxAudioTracks(file);
+  } catch (error) {
+    console.error("Open PowerPoint file error:", error);
+    throw new Error(
+      "بازکردن پاورپوینت ناموفق بود. ممکن است فایل خراب یا با این نسخه سازگار نباشد."
+    );
+  } finally {
+    presentation?.destroy();
+  }
+
+  if (slideCount < 1) {
+    throw new Error("این فایل پاورپوینت هیچ اسلایدی ندارد.");
+  }
+
+  document = {
+    id: documentId,
+    kind: "pptx",
+    title,
+    schemaVersion: 1,
+    createdAt: now,
+    updatedAt: now,
+    source: {
+      attachmentId,
+      fileName: file.name,
+      mimeType: fileInfo.mimeType,
+      pageCount: slideCount
+    },
+    pages: createPptxPages(slideCount),
+    pptxAudioImported: true
+  };
+  for (const track of createPptxAudioElements(documentId, audioTracks, now)) {
+    additionalMediaRecords.push(track.attachment);
+    const page = document.pages[track.slideIndex];
+    if (!page) continue;
+    page.elements.push(track.element);
+  }
+} else {
     const mediaType: MediaElement["mediaType"] =
       fileInfo.kind;
 
@@ -228,6 +291,9 @@ export async function importLocalFile(
     inkoraDB.media,
     async () => {
       await inkoraDB.media.add(mediaRecord);
+      if (additionalMediaRecords.length) {
+        await inkoraDB.media.bulkAdd(additionalMediaRecords);
+      }
 
       await inkoraDB.documents.add(document);
     }
