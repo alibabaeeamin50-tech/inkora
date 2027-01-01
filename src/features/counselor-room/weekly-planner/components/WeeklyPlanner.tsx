@@ -65,12 +65,28 @@ import {
   updatePlanRow,
   updatePlanColumn
 } from "../services/weeklyPlannerService";
+import {
+  createOnlineStudyPlanCell,
+  createOnlineStudyPlanColumn,
+  createOnlineStudyPlanRow,
+  deleteOnlineStudyPlanCell,
+  deleteOnlineStudyPlanColumn,
+  deleteOnlineStudyPlanRow,
+  moveOnlineStudyPlanCell,
+  requestOnlineStudyPlanMove,
+  reviewOnlineStudyPlanMove,
+  saveOnlineStudyPlanCell,
+  syncOnlineStudyPlan,
+  updateOnlineStudyPlanColumn,
+  updateOnlineStudyPlanRow
+} from "../services/onlineStudyPlanService";
 import styles from "./WeeklyPlanner.module.css";
 
 interface WeeklyPlannerProps {
   profile: CommunityProfileRecord;
   student: CommunityProfileRecord;
   advisor: CommunityProfileRecord;
+  onlineLinkId?: string;
   morningReports?: MorningReportRecord[];
   endOfDayReports?: EndOfDayReportRecord[];
   onQuickMessage: (recipientProfileId: string, context: ChatLinkContext) => void;
@@ -132,6 +148,7 @@ export function WeeklyPlanner({
   profile,
   student,
   advisor,
+  onlineLinkId,
   morningReports,
   endOfDayReports,
   onQuickMessage
@@ -170,12 +187,24 @@ export function WeeklyPlanner({
           ? await openStudentWeek(advisor, student, nextWeek.weekStartIso)
           : await getStudentWeekForStudent(profile, advisor.id, nextWeek.weekStartIso);
         setPlan(nextPlan);
+        if (onlineLinkId) {
+          try {
+            await syncOnlineStudyPlan({
+              linkId: onlineLinkId,
+              week: nextWeek,
+              advisorProfileId: advisor.id,
+              studentProfileId: student.id
+            });
+          } catch (syncError) {
+            console.error("Syncing online study plan failed:", syncError);
+          }
+        }
       } catch (error) {
         console.error("Loading a weekly plan failed:", error);
         toast.error(error instanceof Error ? error.message : "بارگذاری برنامه ناموفق بود.");
       }
     })();
-  }, [advisor.id, isAdvisor, profile, student.id, weekOffset]);
+  }, [advisor.id, isAdvisor, onlineLinkId, profile, student.id, weekOffset]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 5_000);
@@ -259,7 +288,11 @@ export function WeeklyPlanner({
     const title = window.prompt("نام روز جدید:");
     if (!title?.trim()) return;
     try {
-      await createPlanColumn(profile, plan, title);
+      if (onlineLinkId) {
+        await createOnlineStudyPlanColumn({ linkId: onlineLinkId, planId: plan.id, weekStartIso: weekInfo.weekStartIso, title: title.trim() });
+      } else {
+        await createPlanColumn(profile, plan, title);
+      }
       toast.success("ستون تازه به برنامه اضافه شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "افزودن ستون ناموفق بود.");
@@ -271,7 +304,11 @@ export function WeeklyPlanner({
     const title = window.prompt("بازه زمانی ردیف (مثلاً ۱۸:۰۰ تا ۲۰:۰۰):");
     if (!title?.trim()) return;
     try {
-      await createPlanRow(profile, plan, title);
+      if (onlineLinkId) {
+        await createOnlineStudyPlanRow({ linkId: onlineLinkId, planId: plan.id, weekStartIso: weekInfo.weekStartIso, title: title.trim() });
+      } else {
+        await createPlanRow(profile, plan, title);
+      }
       toast.success("بازه زمانی به برنامه اضافه شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "افزودن بازه زمانی ناموفق بود.");
@@ -283,7 +320,11 @@ export function WeeklyPlanner({
     const title = window.prompt("ویرایش بازه زمانی:", row.title);
     if (!title?.trim()) return;
     try {
-      await updatePlanRow(profile, plan, row, title);
+      if (onlineLinkId) {
+        await updateOnlineStudyPlanRow(row, title.trim());
+      } else {
+        await updatePlanRow(profile, plan, row, title);
+      }
       toast.success("بازه زمانی به‌روزرسانی شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ویرایش بازه زمانی ناموفق بود.");
@@ -293,7 +334,11 @@ export function WeeklyPlanner({
   const handleDeleteRow = async (row: PlanRowRecord) => {
     if (!plan || !window.confirm(`ردیف «${row.title}» و خانه‌های آن حذف شود؟`)) return;
     try {
-      await removePlanRow(profile, plan, row.id);
+      if (onlineLinkId) {
+        await deleteOnlineStudyPlanRow(row.id);
+      } else {
+        await removePlanRow(profile, plan, row.id);
+      }
       toast.success("ردیف زمانی حذف شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "حذف ردیف ناموفق بود.");
@@ -305,7 +350,11 @@ export function WeeklyPlanner({
     const title = window.prompt("عنوان ستون:", column.title);
     if (!title?.trim()) return;
     try {
-      await updatePlanColumn(profile, plan, column, { title });
+      if (onlineLinkId) {
+        await updateOnlineStudyPlanColumn(column, title.trim());
+      } else {
+        await updatePlanColumn(profile, plan, column, { title });
+      }
       toast.success("نام ستون به‌روزرسانی شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ویرایش ستون ناموفق بود.");
@@ -316,7 +365,11 @@ export function WeeklyPlanner({
     if (!plan) return;
     if (!window.confirm(`ستون «${column.title}» و خانه‌های آن حذف شود؟`)) return;
     try {
-      await removePlanColumn(profile, plan, column.id);
+      if (onlineLinkId) {
+        await deleteOnlineStudyPlanColumn(column.id);
+      } else {
+        await removePlanColumn(profile, plan, column.id);
+      }
       toast.success("ستون حذف شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "حذف ستون ناموفق بود.");
@@ -373,7 +426,11 @@ export function WeeklyPlanner({
     decision: "approved" | "rejected"
   ) => {
     try {
-      await reviewTaskMove(profile, request.id, decision);
+      if (onlineLinkId) {
+        await reviewOnlineStudyPlanMove(request, decision);
+      } else {
+        await reviewTaskMove(profile, request.id, decision);
+      }
       toast.success(decision === "approved" ? "جابه‌جایی تأیید شد." : "درخواست رد شد.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "بررسی درخواست ناموفق بود.");
@@ -636,7 +693,10 @@ export function WeeklyPlanner({
                             type="button"
                             className={styles.taskToggle}
                             disabled={isAdvisor || cell.isLocked}
-                            onClick={() => void savePlanCell(profile, plan, { ...cell, isCompleted: !cell.isCompleted })}
+                            onClick={() => void (onlineLinkId
+                              ? saveOnlineStudyPlanCell({ cell: { ...cell, isCompleted: !cell.isCompleted }, isAdvisor })
+                              : savePlanCell(profile, plan, { ...cell, isCompleted: !cell.isCompleted })
+                            )}
                             aria-label={cell.isCompleted ? "علامت‌زدن تسک به عنوان انجام‌نشده" : "علامت‌زدن تسک به عنوان انجام‌شده"}
                           >
                             {cell.isCompleted ? <Check size={14} /> : <span />}
@@ -668,7 +728,10 @@ export function WeeklyPlanner({
                               setHighlightPickerRequested(true);
                               setOpenMenuId(null);
                             }}><Palette size={14} /> انتخاب رنگ خانه</button>
-                            <button type="button" onClick={() => void savePlanCell(profile, plan, { ...cell, isLocked: !cell.isLocked })}>
+                            <button type="button" onClick={() => void (onlineLinkId
+                              ? saveOnlineStudyPlanCell({ cell: { ...cell, isLocked: !cell.isLocked }, isAdvisor })
+                              : savePlanCell(profile, plan, { ...cell, isLocked: !cell.isLocked })
+                            )}>
                               {cell.isLocked ? <UnlockKeyhole size={14} /> : <LockKeyhole size={14} />}
                               {cell.isLocked ? "بازکردن خانه" : "قفل خانه"}
                             </button>
@@ -683,7 +746,10 @@ export function WeeklyPlanner({
                               setIconPickerOpen(true);
                               setOpenMenuId(null);
                             }}><Palette size={14} /> آیکون و انیمیشن</button>
-                            <button type="button" className={styles.dangerAction} onClick={() => void deletePlanCell(profile, plan, cell.id)}>
+                            <button type="button" className={styles.dangerAction} onClick={() => void (onlineLinkId
+                              ? deleteOnlineStudyPlanCell(cell.id)
+                              : deletePlanCell(profile, plan, cell.id)
+                            )}>
                               <Trash2 size={14} /> حذف خانه
                             </button>
                           </>
@@ -758,8 +824,24 @@ export function WeeklyPlanner({
           openHighlightPicker={highlightPickerRequested}
           onSave={async (next) => {
             if (!plan) return;
-            if (next.id) await savePlanCell(profile, plan, next);
-            else await createOrUpdatePlanCell(profile, plan, next);
+            if (next.id) {
+              if (onlineLinkId) {
+                await saveOnlineStudyPlanCell({ cell: next, isAdvisor });
+              } else {
+                await savePlanCell(profile, plan, next);
+              }
+            } else {
+              if (onlineLinkId) {
+                await createOnlineStudyPlanCell({
+                  linkId: onlineLinkId,
+                  weekStartIso: weekInfo.weekStartIso,
+                  planId: plan.id,
+                  cell: next
+                });
+              } else {
+                await createOrUpdatePlanCell(profile, plan, next);
+              }
+            }
             setEditingCell(null);
             setHighlightPickerRequested(false);
             toast.success("خانه برنامه ذخیره شد.");
@@ -845,13 +927,31 @@ export function WeeklyPlanner({
             void (async () => {
               try {
                 if (isAdvisor) {
-                  await savePlanCell(profile, plan, {
-                    ...moveCell,
-                    columnId: moveColumnId,
-                    rowId: moveRowId
-                  });
+                  if (onlineLinkId) {
+                    await moveOnlineStudyPlanCell(moveCell, moveColumnId, moveRowId);
+                  } else {
+                    await savePlanCell(profile, plan, {
+                      ...moveCell,
+                      columnId: moveColumnId,
+                      rowId: moveRowId
+                    });
+                  }
                 } else {
-                  await requestTaskMove(profile, plan, moveCell, moveColumnId, moveRowId, moveNote);
+                  if (onlineLinkId) {
+                    await requestOnlineStudyPlanMove({
+                      linkId: onlineLinkId,
+                      weekStartIso: weekInfo.weekStartIso,
+                      planId: plan.id,
+                      advisorProfileId: advisor.id,
+                      studentProfileId: profile.id,
+                      cell: moveCell,
+                      columnId: moveColumnId,
+                      rowId: moveRowId,
+                      note: moveNote
+                    });
+                  } else {
+                    await requestTaskMove(profile, plan, moveCell, moveColumnId, moveRowId, moveNote);
+                  }
                   toast.success("درخواست جابه‌جایی برای مشاور ثبت شد.");
                 }
                 setMoveCell(null);

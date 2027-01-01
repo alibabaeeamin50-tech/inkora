@@ -17,7 +17,7 @@ async function register(email:string,communityRole:"student"|"advisor"="student"
 async function login(email:string){let token=tokenCache.get(email);if(!token){await register(email);token=tokenCache.get(email);}if(!token)throw new Error(`Local Supabase fixture setup failed for ${email}`);await register(email);return token;}
 async function loginAsAdmin(email:string){const token=await login(email);const id=userIds.get(email);if(!id)throw new Error("Missing local user id.");await (env.DB as D1Database).prepare("UPDATE users SET role='admin' WHERE id=?").bind(id).run();return token;}
 const auth=(token:string)=>({Authorization:`Bearer ${token}`});
-beforeAll(async()=>{installJwksFetchMock();mf=new Miniflare({modules:true,script:"export default { fetch(){ return new Response('ok') } }",d1Databases:["DB"],r2Buckets:["FILES"]});const DB=await mf.getD1Database("DB");for(const name of ["0001_initial.sql","0002_communication.sql","0003_study_and_chat.sql","0004_supabase_auth.sql","0005_community_role_change.sql","0006_community_codes.sql"]){const migration=await readFile(new URL(`../migrations/${name}`,import.meta.url),"utf8");for(const statement of migration.split(";").map((item)=>item.trim()).filter(Boolean))await DB.exec(`${statement};`);}await DB.exec("DELETE FROM rate_limit_attempts");env={DB,FILES:await mf.getR2Bucket("FILES"),APP_ORIGINS:"http://localhost:5173",MAX_UPLOAD_BYTES:"10485760",MAX_USER_FILES:"50",SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:TEST_PUBLISHABLE_KEY};});
+beforeAll(async()=>{installJwksFetchMock();mf=new Miniflare({modules:true,script:"export default { fetch(){ return new Response('ok') } }",d1Databases:["DB"],r2Buckets:["FILES"]});const DB=await mf.getD1Database("DB");for(const name of ["0001_initial.sql","0002_communication.sql","0003_study_and_chat.sql","0004_supabase_auth.sql","0005_community_role_change.sql","0006_community_codes.sql","0007_study_plan_structure.sql"]){const migration=await readFile(new URL(`../migrations/${name}`,import.meta.url),"utf8");for(const statement of migration.split(";").map((item)=>item.trim()).filter(Boolean))await DB.exec(`${statement};`);}await DB.exec("DELETE FROM rate_limit_attempts");env={DB,FILES:await mf.getR2Bucket("FILES"),APP_ORIGINS:"http://localhost:5173",MAX_UPLOAD_BYTES:"10485760",MAX_USER_FILES:"50",SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:TEST_PUBLISHABLE_KEY};});
 beforeEach(async()=>{const DB=env?.DB as {exec:(sql:string)=>Promise<unknown>}|undefined;if(DB)await DB.exec("DELETE FROM rate_limit_attempts");});
 afterAll(async()=>{vi.unstubAllGlobals();await mf?.dispose();});
 describe("INKORA Worker API with local D1/R2",()=>{
@@ -124,8 +124,34 @@ describe("INKORA Worker API with local D1/R2",()=>{
   }
  },15000);
  it("validates D1 role isolation and report resubmission; legacy logout is disabled",async()=>{const owner=await login("owner@example.test"),admin=await loginAsAdmin("admin@example.test"),other=await login("other@example.test");expect((await call("/api/v1/admin/users",{headers:auth(owner)})).status).toBe(403);const created=await call("/api/v1/reports",{method:"POST",headers:{...auth(owner),"Content-Type":"application/json"},body:JSON.stringify({title:"Corrective report"})});const id=(await created.json() as {data:{id:string}}).data.id;expect((await call(`/api/v1/reports/${id}/submit`,{method:"POST",headers:auth(owner)})).status).toBe(200);expect((await call(`/api/v1/reports/${id}/review`,{method:"POST",headers:{...auth(admin),"Content-Type":"application/json"},body:JSON.stringify({decision:"rejected",comment:"Please correct"})})).status).toBe(200);expect((await call(`/api/v1/reports/${id}/resubmit`,{method:"POST",headers:auth(owner)})).status).toBe(200);expect((await call(`/api/v1/reports/${id}`,{method:"PATCH",headers:{...auth(owner),"Content-Type":"application/json"},body:JSON.stringify({description:"Corrected description"})})).status).toBe(200);expect((await call(`/api/v1/reports/${id}/submit`,{method:"POST",headers:auth(owner)})).status).toBe(200);expect((await call(`/api/v1/reports/${id}`,{headers:auth(other)})).status).toBe(404);expect((await call("/api/v1/auth/logout",{method:"POST",headers:auth(owner)})).status).toBe(410);expect((await call("/api/v1/auth/me",{headers:auth(owner)})).status).toBe(200);});
+ it("manages study-plan columns, rows, moves and student move requests",async()=>{
+  const advisor=await login("advisor@example.test"),student=await login("pupil@example.test");
+  const linkId=(await (await call("/api/v1/counselor/links",{headers:auth(advisor)})).json() as {data:{id:string}[]}).data[0].id;
+  const weekStart="2026-12-19";
+  const column=await call(`/api/v1/counselor/links/${linkId}/study-plan/columns`,{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({weekStart,title:"مرور هفتگی"})});
+  expect(column.status).toBe(201);
+  const columnId=(await column.json() as {data:{id:string}}).data.id;
+  const row=await call(`/api/v1/counselor/links/${linkId}/study-plan/rows`,{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({weekStart,title:"۲۰:۰۰ تا ۲۲:۰۰"})});
+  expect(row.status).toBe(201);
+  const rowId=(await row.json() as {data:{id:string}}).data.id;
+  const plan=(await (await call(`/api/v1/counselor/links/${linkId}/study-plan?weekStart=${weekStart}`,{headers:auth(student)})).json() as {data:{columns:{id:string}[];rows:{id:string}[]}}).data;
+  expect(plan.columns.some((item)=>item.id===columnId)).toBe(true);
+  expect(plan.rows.some((item)=>item.id===rowId)).toBe(true);
+  const created=await call(`/api/v1/counselor/links/${linkId}/study-plan/cells`,{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({weekStart,columnId:plan.columns[0].id,rowId:plan.rows[0].id,title:"تسک قابل جابه‌جایی",isTask:true})});
+  const cellId=(await created.json() as {data:{id:string}}).data.id;
+  const request=await call(`/api/v1/counselor/links/${linkId}/study-plan/move-requests`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({weekStart,cellId,columnId:plan.columns[1].id,rowId:plan.rows[1].id,note:"اینجا بهتر است"})});
+  expect(request.status).toBe(201);
+  const requestId=(await request.json() as {data:{id:string}}).data.id;
+  const listed=(await (await call(`/api/v1/counselor/links/${linkId}/study-plan/move-requests?weekStart=${weekStart}`,{headers:auth(advisor)})).json() as {data:{id:string;status:string}[]}).data;
+  expect(listed).toContainEqual(expect.objectContaining({id:requestId,status:"pending"}));
+  expect((await call(`/api/v1/counselor/study-plan/move-requests/${requestId}`,{method:"PATCH",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({decision:"approved",note:"موافقم"})})).status).toBe(200);
+  const afterApprove=(await (await call(`/api/v1/counselor/links/${linkId}/study-plan?weekStart=${weekStart}`,{headers:auth(student)})).json() as {data:{cells:{id:string;column_id:string;row_id:string}[]}}).data;
+  expect(afterApprove.cells).toContainEqual(expect.objectContaining({id:cellId,column_id:plan.columns[1].id,row_id:plan.rows[1].id}));
+  expect((await call(`/api/v1/counselor/study-plan/cells/${cellId}/move`,{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({columnId:plan.columns[2].id,rowId:plan.rows[2].id})})).status).toBe(200);
+  expect((await call(`/api/v1/counselor/study-plan/columns/${columnId}`,{method:"PATCH",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({title:"مرور"})})).status).toBe(200);
+  expect((await call(`/api/v1/counselor/study-plan/rows/${rowId}`,{method:"PATCH",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({title:"۲۱:۰۰ تا ۲۳:۰۰"})})).status).toBe(200);
+  expect((await call(`/api/v1/counselor/study-plan/columns/${columnId}`,{method:"DELETE",headers:auth(advisor)})).status).toBe(200);
+  expect((await call(`/api/v1/counselor/study-plan/rows/${rowId}`,{method:"DELETE",headers:auth(advisor)})).status).toBe(200);
+ },15000);
  it("rejects all legacy public registration and login calls",async()=>{for(const path of ["/api/v1/auth/register","/api/v1/auth/login"]){const response=await call(path,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});expect(response.status).toBe(410);}});
 });
-
-
-

@@ -191,6 +191,18 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
     };
   }, [links, profile?.role, profileDirectory]);
 
+  const advisorOnlineLinkId = useMemo(() => {
+    if (!onlineLinks || profile?.role !== "advisor" || !selectedStudentProfile) return undefined;
+    return onlineLinks.find(
+      (link) => link.status === "active" && link.student_name !== undefined
+    )?.id;
+  }, [onlineLinks, profile?.role, selectedStudentProfile]);
+
+  const studentOnlineLinkId = useMemo(() => {
+    if (!onlineLinks || profile?.role !== "student") return undefined;
+    return onlineLinks.find((link) => link.status === "active")?.id;
+  }, [onlineLinks, profile?.role]);
+
   const handleCopyCode = async () => {
     if (!profile) return;
     try {
@@ -401,6 +413,7 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
           profile={profile}
           advisor={profile}
           student={selectedStudentProfile}
+          onlineLinkId={advisorOnlineLinkId}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
           onQuickMessage={onQuickMessage}
@@ -412,6 +425,7 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
           profile={profile}
           advisor={studentAdvisorProfile}
           student={profile}
+          onlineLinkId={studentOnlineLinkId}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
           onQuickMessage={onQuickMessage}
