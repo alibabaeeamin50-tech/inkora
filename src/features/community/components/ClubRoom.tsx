@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserMinus,
   UsersRound,
+  Volume2,
   X
 } from "lucide-react";
 
@@ -51,6 +52,8 @@ interface PeerConnectionEntry {
   permissionSignature: string;
   pendingCandidates: RTCIceCandidateInit[];
   needsNegotiation: boolean;
+  makingOffer: boolean;
+  ignoreOffer: boolean;
 }
 
 function signalDescription(
@@ -79,10 +82,12 @@ async function applySignal(
   entry: PeerConnectionEntry,
   canSend: boolean,
   remoteCanSend: boolean,
-  localTrack: MediaStreamTrack | null
+  localTrack: MediaStreamTrack | null,
+  polite: boolean
 ): Promise<void> {
   const connection = entry.connection;
   if (signal.type === "candidate") {
+    if (entry.ignoreOffer) return;
     const candidate = signalCandidate(signal.payload);
     if (!candidate) throw new Error("پیام اتصال صوتی نامعتبر دریافت شد.");
     if (connection.remoteDescription) {
@@ -96,6 +101,13 @@ async function applySignal(
   const description = signalDescription(signal.payload, signal.type);
   if (!description) throw new Error("توضیحات اتصال صوتی نامعتبر دریافت شد.");
   if (signal.type === "offer") {
+    const offerCollision = entry.makingOffer || connection.signalingState !== "stable";
+    entry.ignoreOffer = !polite && offerCollision;
+    if (entry.ignoreOffer) return;
+    if (offerCollision) {
+      await connection.setLocalDescription({ type: "rollback" });
+    }
+    entry.needsNegotiation = false;
     entry.audioTransceiver.direction = canSend
       ? remoteCanSend ? "sendrecv" : "sendonly"
       : remoteCanSend ? "recvonly" : "inactive";
@@ -117,6 +129,7 @@ async function applySignal(
   }
   if (connection.signalingState === "have-local-offer") {
     await connection.setRemoteDescription(description);
+    entry.ignoreOffer = false;
     for (const candidate of entry.pendingCandidates.splice(0)) {
       await connection.addIceCandidate(candidate);
     }
@@ -134,6 +147,10 @@ function makeInviteUrl(roomId: string, token: string): string {
   return url.toString();
 }
 
+function shouldOfferClubAudio(isInitiator: boolean, localCanSpeak: boolean): boolean {
+  return isInitiator || localCanSpeak;
+}
+
 export function ClubRoom({
   profile,
   initialRoomId,
@@ -148,6 +165,8 @@ export function ClubRoom({
   const [joined, setJoined] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const [audioPlaybackEnabled, setAudioPlaybackEnabled] = useState(false);
+  const [audioConnectionIssue, setAudioConnectionIssue] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [inviteToken, setInviteToken] = useState<string | null>(null);
@@ -158,6 +177,7 @@ export function ClubRoom({
     apiConfigured ? null : "برای استفاده از کلاب، اتصال Backend باید تنظیم شده باشد."
   );
   const peerConnections = useRef(new Map<string, PeerConnectionEntry>());
+  const audioElements = useRef(new Map<string, HTMLAudioElement>());
   const localStream = useRef<MediaStream | null>(null);
   const signalCursor = useRef(0);
   const selectedRoomRef = useRef<string | null>(initialRoomId);
@@ -167,6 +187,7 @@ export function ClubRoom({
   const selfRef = useRef<ApiClubParticipant | null>(null);
   const participantsRef = useRef<ApiClubParticipant[]>([]);
   const microphoneEnabledRef = useRef(false);
+  const audioPlaybackEnabledRef = useRef(false);
 
   const clearPeerConnections = useCallback(() => {
     for (const entry of peerConnections.current.values()) {
@@ -178,6 +199,9 @@ export function ClubRoom({
   const stopAudio = useCallback(() => {
     clearPeerConnections();
     setRemoteStreams({});
+    audioPlaybackEnabledRef.current = false;
+    setAudioPlaybackEnabled(false);
+    setAudioConnectionIssue(false);
     localStream.current?.getTracks().forEach((track) => track.stop());
     localStream.current = null;
     microphoneEnabledRef.current = false;
@@ -315,7 +339,8 @@ export function ClubRoom({
             (participant) => participant.user_id === signal.fromUserId && participant.can_speak === 1
           );
           const localTrack = localStream.current?.getAudioTracks()[0] ?? null;
-          await applySignal(roomId, signal, entry, canSend, remoteCanSend, localTrack);
+          const polite = profile.id.localeCompare(signal.fromUserId) > 0;
+          await applySignal(roomId, signal, entry, canSend, remoteCanSend, localTrack, polite);
           signalCursor.current = signal.id;
         }
       } catch (requestError) {
@@ -333,7 +358,7 @@ export function ClubRoom({
       active = false;
       window.clearInterval(interval);
     };
-  }, [loadClub, selectedRoomId, joined, stopAudio]);
+  }, [loadClub, profile.id, selectedRoomId, joined, stopAudio]);
 
   useEffect(() => {
     if (!joined || !selectedRoomId || room?.status !== "live" || !self) return;
@@ -359,6 +384,7 @@ export function ClubRoom({
       if (peerId === profile.id) continue;
       let entry = peerConnections.current.get(peerId);
       const isInitiator = profile.id.localeCompare(peerId) < 0;
+      const shouldOffer = shouldOfferClubAudio(isInitiator, localCanSpeak);
       const remoteCanSpeak = participant.can_speak === 1;
       const direction = localCanSpeak
         ? remoteCanSpeak ? "sendrecv" : "sendonly"
@@ -369,8 +395,13 @@ export function ClubRoom({
           peer.needsNegotiation = true;
           return;
         }
+        peer.makingOffer = true;
         try {
           const offer = await peer.connection.createOffer();
+          if (peer.connection.signalingState !== "stable") {
+            peer.needsNegotiation = true;
+            return;
+          }
           await peer.connection.setLocalDescription(offer);
           const localDescription = peer.connection.localDescription;
           if (localDescription?.sdp) {
@@ -382,6 +413,8 @@ export function ClubRoom({
         } catch (requestError) {
           console.error("Creating a club audio offer failed:", requestError);
           setError(errorMessage(requestError, "برقراری صدای کلاب ناموفق بود."));
+        } finally {
+          peer.makingOffer = false;
         }
       };
 
@@ -397,7 +430,9 @@ export function ClubRoom({
           audioTransceiver,
           permissionSignature: "",
           pendingCandidates: [],
-          needsNegotiation: false
+          needsNegotiation: false,
+          makingOffer: false,
+          ignoreOffer: false
         };
         peerConnections.current.set(peerId, entry);
         connection.onicecandidate = (event) => {
@@ -416,8 +451,12 @@ export function ClubRoom({
           const stream = event.streams[0] ?? new MediaStream([event.track]);
           setRemoteStreams((current) => ({ ...current, [peerId]: stream }));
         };
+        connection.oniceconnectionstatechange = () => {
+          const state = connection.iceConnectionState;
+          setAudioConnectionIssue(state === "failed" || state === "disconnected");
+        };
         connection.onsignalingstatechange = () => {
-          if (connection.signalingState === "stable" && entry?.needsNegotiation && isInitiator) {
+          if (connection.signalingState === "stable" && entry?.needsNegotiation && shouldOffer) {
             entry.needsNegotiation = false;
             void sendOffer(peerId, entry);
           }
@@ -430,7 +469,7 @@ export function ClubRoom({
       entry.audioTransceiver.direction = direction;
       const track = localCanSpeak ? localStream.current?.getAudioTracks()[0] ?? null : null;
       void entry.audioTransceiver.sender.replaceTrack(track).then(() => {
-        if (isInitiator) void sendOffer(peerId, entry);
+        if (shouldOffer) void sendOffer(peerId, entry);
       }).catch((requestError: unknown) => {
         console.error("Updating the club microphone track failed:", requestError);
         setError(errorMessage(requestError, "به‌روزرسانی میکروفون ناموفق بود."));
@@ -625,6 +664,20 @@ export function ClubRoom({
     }
   };
 
+  const enableRemoteAudio = async () => {
+    audioPlaybackEnabledRef.current = true;
+    try {
+      await Promise.all(Array.from(audioElements.current.values(), (element) => element.play()));
+      setAudioPlaybackEnabled(true);
+      setError(null);
+    } catch (playError) {
+      audioPlaybackEnabledRef.current = false;
+      setAudioPlaybackEnabled(false);
+      console.error("Enabling remote club audio failed:", playError);
+      setError(errorMessage(playError, "پخش صدای جلسه ممکن نشد؛ اجازهٔ پخش صدا را در مرورگر بررسی کن."));
+    }
+  };
+
   const revokeInvite = async () => {
     if (!selectedRoomId) return;
     try {
@@ -722,6 +775,15 @@ export function ClubRoom({
                   <div className={styles.joinedStatus}>
                     <Headphones size={17} />
                     <span>به‌صورت شنونده وارد شدی. برای صحبت اجازه بگیر.</span>
+                    <button type="button" className={styles.audioButton} onClick={() => void enableRemoteAudio()}>
+                      <Volume2 size={16} />
+                      {audioPlaybackEnabled ? "صدای دریافتی فعال است" : "فعال‌کردن صدای دریافتی"}
+                    </button>
+                    {audioConnectionIssue && (
+                      <span className={styles.audioWarning} role="status">
+                        اتصال صوتی برقرار نشد؛ شبکه ممکن است به TURN نیاز داشته باشد.
+                      </span>
+                    )}
                     {self?.can_speak === 1 ? (
                       <button
                         type="button"
@@ -794,12 +856,20 @@ export function ClubRoom({
                           autoPlay
                           playsInline
                           ref={(element) => {
-                            if (element && element.srcObject !== stream) {
-                              element.srcObject = stream;
-                              void element.play().catch((playError: unknown) => {
-                                console.error("Playing remote club audio failed:", playError);
-                              });
+                            if (!element) {
+                              audioElements.current.delete(userId);
+                              return;
                             }
+                            audioElements.current.set(userId, element);
+                            if (element.srcObject !== stream) {
+                              element.srcObject = stream;
+                            }
+                            void element.play().then(() => {
+                              audioPlaybackEnabledRef.current = true;
+                              setAudioPlaybackEnabled(true);
+                            }).catch((playError: unknown) => {
+                              console.error("Playing remote club audio failed:", playError);
+                            });
                           }}
                         />
                       ))}

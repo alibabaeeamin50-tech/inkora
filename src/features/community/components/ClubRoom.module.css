@@ -507,6 +507,27 @@
   background: var(--surface);
 }
 
+.audioButton {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 10px;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.audioWarning {
+  flex-basis: 100%;
+  color: #b83449;
+}
+
 .participantSection {
   padding: 13px;
   background: var(--background);
