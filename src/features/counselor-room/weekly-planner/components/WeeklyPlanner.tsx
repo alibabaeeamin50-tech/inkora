@@ -181,29 +181,31 @@ export function WeeklyPlanner({
   useEffect(() => {
     const nextWeek = getPersianWeekInfo(new Date(), weekOffset);
     setWeekInfo(nextWeek);
+    setPlan(null);
+    let cancelled = false;
     void (async () => {
       try {
-        const nextPlan = isAdvisor
-          ? await openStudentWeek(advisor, student, nextWeek.weekStartIso)
-          : await getStudentWeekForStudent(profile, advisor.id, nextWeek.weekStartIso);
-        setPlan(nextPlan);
-        if (onlineLinkId) {
-          try {
-            await syncOnlineStudyPlan({
+        const nextPlan = onlineLinkId
+          ? await syncOnlineStudyPlan({
               linkId: onlineLinkId,
               week: nextWeek,
               advisorProfileId: advisor.id,
               studentProfileId: student.id
-            });
-          } catch (syncError) {
-            console.error("Syncing online study plan failed:", syncError);
-          }
-        }
+            })
+          : isAdvisor
+            ? await openStudentWeek(advisor, student, nextWeek.weekStartIso)
+            : await getStudentWeekForStudent(profile, advisor.id, nextWeek.weekStartIso);
+        if (!cancelled) setPlan(nextPlan);
       } catch (error) {
         console.error("Loading a weekly plan failed:", error);
-        toast.error(error instanceof Error ? error.message : "بارگذاری برنامه ناموفق بود.");
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : "بارگذاری برنامه ناموفق بود.");
+        }
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [advisor.id, isAdvisor, onlineLinkId, profile, student.id, weekOffset]);
 
   useEffect(() => {

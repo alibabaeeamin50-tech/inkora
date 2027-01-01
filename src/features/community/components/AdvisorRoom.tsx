@@ -41,6 +41,7 @@ import {
 } from "../../../services/api/inkoraApi";
 import { isApiConfigured } from "../../../services/api/client";
 import { isValidCommunityCode, sanitizeCommunityCodeInput } from "../services/communityCode";
+import { selectOnlineCounselorLink } from "../services/onlineCounselorLink";
 import styles from "./AdvisorRoom.module.css";
 
 const EMPTY_CONSULTATION_LINKS: ConsultationLinkRecord[] = [];
@@ -91,6 +92,7 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
   const [onlineLinks, setOnlineLinks] = useState<ApiCounselorLink[] | null>(null);
   const [onlineLinksError, setOnlineLinksError] = useState<string | null>(null);
   const [connectionSubmitting, setConnectionSubmitting] = useState(false);
+  const [selectedOnlineLinkId, setSelectedOnlineLinkId] = useState<string | null>(null);
   const profileId = profile?.id;
 
   const refreshOnlineLinks = useCallback(async () => {
@@ -108,21 +110,14 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
 
   useEffect(() => {
     if (!profileId || !isApiConfigured()) return;
-    let active = true;
-    void apiListCounselorLinks().then((response) => {
-      if (!active) return;
-      setOnlineLinks(response.data);
-      setOnlineLinksError(null);
-    }).catch((error: unknown) => {
-      if (!active) return;
-      console.error("Loading online counselor links failed:", error);
-      setOnlineLinksError(error instanceof Error ? error.message : "دریافت پیوندها ناموفق بود.");
-      setOnlineLinks([]);
-    });
+    void refreshOnlineLinks();
+    const refreshInterval = window.setInterval(() => {
+      void refreshOnlineLinks();
+    }, 15_000);
     return () => {
-      active = false;
+      window.clearInterval(refreshInterval);
     };
-  }, [profileId]);
+  }, [profileId, refreshOnlineLinks]);
 
   const handleRequestAdvisor = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -191,17 +186,20 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
     };
   }, [links, profile?.role, profileDirectory]);
 
-  const advisorOnlineLinkId = useMemo(() => {
-    if (!onlineLinks || profile?.role !== "advisor" || !selectedStudentProfile) return undefined;
-    return onlineLinks.find(
-      (link) => link.status === "active" && link.student_name !== undefined
-    )?.id;
-  }, [onlineLinks, profile?.role, selectedStudentProfile]);
-
-  const studentOnlineLinkId = useMemo(() => {
-    if (!onlineLinks || profile?.role !== "student") return undefined;
-    return onlineLinks.find((link) => link.status === "active")?.id;
-  }, [onlineLinks, profile?.role]);
+  const onlineSelection = useMemo(
+    () => selectOnlineCounselorLink(onlineLinks ?? [], profile, selectedOnlineLinkId),
+    [onlineLinks, profile, selectedOnlineLinkId]
+  );
+  const plannerStudent = profile?.role === "advisor"
+    ? isApiConfigured()
+      ? onlineSelection?.counterpart
+      : selectedStudentProfile
+    : undefined;
+  const plannerAdvisor = profile?.role === "student"
+    ? isApiConfigured()
+      ? onlineSelection?.counterpart
+      : studentAdvisorProfile
+    : undefined;
 
   const handleCopyCode = async () => {
     if (!profile) return;
@@ -245,7 +243,7 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
           <header className={styles.onlineConnectionsHeader}>
             <div>
               <h2 id="online-connections-heading">اتصال آنلاین محصل و مشاور</h2>
-              <p>{profile.role === "student" ? "کد ۱۰رقمی مشاور را وارد کن." : "درخواست‌های اتصال و پیوندهای فعال."}</p>
+              <p>{profile.role === "student" ? "کد مشاور را وارد کن." : "درخواست‌ها و پیوندهای فعال؛ انتخاب محصل، برنامه هفتگی‌اش را باز می‌کند."}</p>
             </div>
             <button type="button" onClick={() => void refreshOnlineLinks()} disabled={!isApiConfigured()} aria-label="به‌روزرسانی پیوندها">
               <RefreshCw size={15} />
@@ -292,8 +290,23 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
                     ? link.requested_by_user_id !== profile.id
                     : profile.role === "student"
                 );
+                const isSelectable = profile.role === "advisor" && link.status === "active";
+                const isSelected = onlineSelection?.link.id === link.id;
                 return (
-                  <article className={styles.onlineLinkCard} key={link.id}>
+                  <article
+                    className={`${styles.onlineLinkCard} ${isSelected ? styles.onlineLinkCardSelected : ""}`}
+                    key={link.id}
+                    role={isSelectable ? "button" : undefined}
+                    tabIndex={isSelectable ? 0 : undefined}
+                    aria-pressed={isSelectable ? isSelected : undefined}
+                    onClick={isSelectable ? () => setSelectedOnlineLinkId(link.id) : undefined}
+                    onKeyDown={isSelectable ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelectedOnlineLinkId(link.id);
+                      }
+                    } : undefined}
+                  >
                     <span className={styles.connectionAvatar}>
                       {profile.role === "advisor" ? <GraduationCap size={18} /> : <ShieldCheck size={18} />}
                     </span>
@@ -321,7 +334,7 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
         </section>
       )}
 
-      {profile && (
+      {profile && !isApiConfigured() && (
         <div className={styles.dashboard}>
           <section className={styles.identityCard}>
             <div className={styles.identityTop}>
@@ -408,24 +421,26 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
         </div>
       )}
 
-      {profile?.role === "advisor" && selectedStudentProfile && (
+      {profile?.role === "advisor" && plannerStudent && (
         <WeeklyPlanner
+          key={`${onlineSelection?.link.id ?? "local"}:${plannerStudent.id}`}
           profile={profile}
           advisor={profile}
-          student={selectedStudentProfile}
-          onlineLinkId={advisorOnlineLinkId}
+          student={plannerStudent}
+          onlineLinkId={onlineSelection?.link.id}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
           onQuickMessage={onQuickMessage}
         />
       )}
 
-      {profile?.role === "student" && studentAdvisorProfile && (
+      {profile?.role === "student" && plannerAdvisor && (
         <WeeklyPlanner
+          key={`${onlineSelection?.link.id ?? "local"}:${profile.id}`}
           profile={profile}
-          advisor={studentAdvisorProfile}
+          advisor={plannerAdvisor}
           student={profile}
-          onlineLinkId={studentOnlineLinkId}
+          onlineLinkId={onlineSelection?.link.id}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
           onQuickMessage={onQuickMessage}

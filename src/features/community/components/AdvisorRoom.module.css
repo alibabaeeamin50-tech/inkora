@@ -516,6 +516,16 @@
   border-radius: 10px;
 }
 
+.onlineLinkCard[role="button"] {
+  cursor: pointer;
+}
+
+.onlineLinkCardSelected {
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--border));
+  background: color-mix(in srgb, var(--brand) 6%, var(--background));
+  box-shadow: inset -3px 0 var(--brand);
+}
+
 .onlineLinkCard > strong {
   min-width: 0;
   flex: 1;
