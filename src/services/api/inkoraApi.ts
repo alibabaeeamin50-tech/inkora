@@ -182,3 +182,145 @@ export async function apiDeleteAttachment(id: string) {
 export async function apiListAdminUsers() {
   return apiRequest<{ data: ApiAdminUser[] }>("/admin/users");
 }
+
+export interface ApiClubRoom {
+  id: string;
+  host_user_id: string;
+  host_name: string;
+  title: string;
+  description: string;
+  status: "live" | "ended";
+  created_at: string;
+  started_at: string;
+  ended_at: string | null;
+  participant_count?: number;
+  joined?: number;
+}
+
+export interface ApiClubParticipant {
+  room_id: string;
+  user_id: string;
+  display_name: string;
+  community_role: "student" | "advisor";
+  can_speak: number;
+  speaking_requested: number;
+  joined_at: string;
+  last_seen_at: string;
+  left_at: string | null;
+  removed_at: string | null;
+}
+
+export type ApiClubSignalType = "offer" | "answer" | "candidate";
+
+export interface ApiClubSignal {
+  id: number;
+  fromUserId: string;
+  type: ApiClubSignalType;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export async function apiListLiveClubs() {
+  return apiRequest<{ data: ApiClubRoom[] }>("/clubs/live");
+}
+
+export async function apiCreateClub(title: string, description: string) {
+  return apiRequest<{
+    data: {
+      room: ApiClubRoom;
+      participants: ApiClubParticipant[];
+      inviteToken: string;
+    };
+  }>("/clubs/create", {
+    method: "POST",
+    body: JSON.stringify({ title, description })
+  });
+}
+
+export async function apiGetClub(roomId: string) {
+  return apiRequest<{
+    data: {
+      room: ApiClubRoom;
+      participants: ApiClubParticipant[];
+      self: ApiClubParticipant | null;
+    };
+  }>(`/clubs/${encodeURIComponent(roomId)}`);
+}
+
+export async function apiJoinClub(roomId: string, inviteToken?: string) {
+  return apiRequest<{ data: { participant: ApiClubParticipant; alreadyJoined: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/join`,
+    { method: "POST", body: JSON.stringify(inviteToken ? { inviteToken } : {}) }
+  );
+}
+
+export async function apiClubHeartbeat(roomId: string) {
+  return apiRequest<{ data: { ok: boolean } }>(`/clubs/${encodeURIComponent(roomId)}/heartbeat`, {
+    method: "POST"
+  });
+}
+
+export async function apiRequestClubToSpeak(roomId: string, requested: boolean) {
+  return apiRequest<{ data: { requested: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/speak-request`,
+    { method: "POST", body: JSON.stringify({ requested }) }
+  );
+}
+
+export async function apiSetClubSpeaker(roomId: string, userId: string, allowed: boolean) {
+  return apiRequest<{ data: { userId: string; canSpeak: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/participants/${encodeURIComponent(userId)}/speaker`,
+    { method: "POST", body: JSON.stringify({ allowed }) }
+  );
+}
+
+export async function apiRemoveClubParticipant(roomId: string, userId: string) {
+  return apiRequest<{ data: { userId: string; removed: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/participants/${encodeURIComponent(userId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function apiCreateClubInvite(roomId: string) {
+  return apiRequest<{ data: { inviteToken: string } }>(`/clubs/${encodeURIComponent(roomId)}/invite`, {
+    method: "POST"
+  });
+}
+
+export async function apiRevokeClubInvite(roomId: string) {
+  return apiRequest<{ data: { revoked: boolean } }>(`/clubs/${encodeURIComponent(roomId)}/invite`, {
+    method: "DELETE"
+  });
+}
+
+export async function apiSendClubSignal(
+  roomId: string,
+  toUserId: string,
+  type: ApiClubSignalType,
+  payload: Record<string, unknown>
+) {
+  return apiRequest<{ data: { id: number } }>(`/clubs/${encodeURIComponent(roomId)}/signals`, {
+    method: "POST",
+    body: JSON.stringify({ toUserId, type, payload })
+  });
+}
+
+export async function apiListClubSignals(roomId: string, after: number) {
+  const query = new URLSearchParams({ after: String(after) });
+  return apiRequest<{ data: { signals: ApiClubSignal[] } }>(
+    `/clubs/${encodeURIComponent(roomId)}/signals?${query}`
+  );
+}
+
+export async function apiLeaveClub(roomId: string) {
+  return apiRequest<{ data: { left?: boolean; ended?: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/leave`,
+    { method: "POST" }
+  );
+}
+
+export async function apiEndClub(roomId: string) {
+  return apiRequest<{ data: { ended: boolean } }>(`/clubs/${encodeURIComponent(roomId)}/end`, {
+    method: "POST"
+  });
+}

@@ -193,10 +193,6 @@
     gap: 7px;
   }
 
-  .actions > button:first-child {
-    flex: 0 0 41px;
-  }
-
   .actions > .importButton,
   .actions > .createButton {
     min-width: 0;

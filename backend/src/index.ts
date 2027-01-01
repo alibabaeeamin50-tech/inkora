@@ -12,6 +12,7 @@ import {
 } from "./middleware/auth";
 import { isValidCommunityCode, randomId, sha256 } from "./shared/crypto";
 import { studyPlanRoutes } from "./modules/studyPlan/routes";
+import { clubRoutes } from "./modules/clubs/routes";
 
 const app=new Hono<AppEnv>().basePath("/api/v1");
 app.use("*",async(c,next)=>{const origins=(c.env.APP_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);return cors({origin:(origin)=>origins.includes(origin)?origin:"",allowMethods:["GET","POST","PATCH","DELETE","OPTIONS"],allowHeaders:["Content-Type","Authorization","X-CSRF-Token"],maxAge:600})(c,next);});
@@ -140,6 +141,7 @@ app.patch("/counselor/exams/:id/grade",auth,async c=>{const row=await c.env.DB.p
 app.get("/notifications",auth,async c=>{const q=await c.env.DB.prepare("SELECT * FROM user_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(c.get("user").id).all();return c.json({data:q.results});});
 app.patch("/notifications/:id/read",auth,async c=>{const r=await c.env.DB.prepare("UPDATE user_notifications SET read_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=?").bind(c.req.param("id"),c.get("user").id).run();return r.meta.changes?c.json({data:{ok:true}}):c.json({error:{code:"NOT_FOUND"}},404);});
 app.route("/counselor", studyPlanRoutes);
+app.route("/clubs", clubRoutes);
 // Message transport for direct, group and channel conversations. Clients poll
 // with ?after=<ISO timestamp>; this remains compatible with a future WS layer.
 async function chatMember(db:D1Database,conversationId:string,userId:string){return db.prepare("SELECT role,muted_until FROM chat_members WHERE conversation_id=? AND user_id=?").bind(conversationId,userId).first<{role:string;muted_until:string|null}>();}

@@ -17,7 +17,8 @@ body {
 
   direction: rtl;
 
-  background: var(--background);
+  background: var(--page-wallpaper);
+  background-attachment: fixed;
   color: var(--text);
 
   font-family: "Vazirmatn Variable", sans-serif;

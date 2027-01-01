@@ -25,7 +25,6 @@ import type {
   MorningReportRecord,
   EndOfDayReportRecord
 } from "../../storage/models/storage.types";
-import type { ChatLinkContext } from "../../storage/models/storage.types";
 import { inkoraDB } from "../../storage/db/inkora.db";
 import {
   getConsultationLinkForStudent,
@@ -50,10 +49,9 @@ const EMPTY_COMMUNITY_PROFILES: CommunityProfileRecord[] = [];
 interface AdvisorRoomProps {
   profile?: CommunityProfileRecord;
   onOpenProfile: () => void;
-  onQuickMessage: (recipientProfileId: string, context: ChatLinkContext) => void;
 }
 
-export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorRoomProps) {
+export function AdvisorRoom({ profile, onOpenProfile }: AdvisorRoomProps) {
   const links = useLiveQuery(
     () => {
       if (!profile) return Promise.resolve([] as ConsultationLinkRecord[]);
@@ -430,7 +428,6 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
           onlineLinkId={onlineSelection?.link.id}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
-          onQuickMessage={onQuickMessage}
         />
       )}
 
@@ -443,7 +440,6 @@ export function AdvisorRoom({ profile, onOpenProfile, onQuickMessage }: AdvisorR
           onlineLinkId={onlineSelection?.link.id}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
-          onQuickMessage={onQuickMessage}
         />
       )}
 

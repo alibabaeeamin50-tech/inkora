@@ -1,0 +1,677 @@
+.root {
+  width: min(100%, 1260px);
+  min-height: calc(100vh - 76px);
+  margin-inline: auto;
+  padding: clamp(18px, 3vw, 34px);
+  color: var(--text);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 22px;
+}
+
+.brandIcon,
+.sectionIcon,
+.createIcon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--border));
+}
+
+.brandIcon {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+}
+
+.eyebrow {
+  color: var(--brand);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.header h1 {
+  margin: 1px 0;
+  font-size: 22px;
+}
+
+.header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.refreshButton,
+.backButton,
+.endButton,
+.inviteActions button,
+.moderationActions button,
+.requestButton,
+.micButton,
+.micEnabled,
+.joinButton,
+.createButton {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+  transition: .16s ease;
+}
+
+.refreshButton {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  background: var(--surface);
+}
+
+.refreshButton:hover:not(:disabled),
+.backButton:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.error {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  color: #b83449;
+  background: color-mix(in srgb, #d94b5d 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, #d94b5d 22%, var(--border));
+  border-radius: 11px;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(270px, .75fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.liveSection,
+.createSection,
+.roomPanel {
+  min-width: 0;
+  padding: clamp(15px, 2vw, 22px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sectionHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.sectionIcon {
+  width: 35px;
+  height: 35px;
+  border-radius: 11px;
+}
+
+.sectionHeader h2,
+.createSection h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sectionHeader p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.count {
+  min-width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: var(--surface-soft);
+  border-radius: 9px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.roomList {
+  display: grid;
+  gap: 8px;
+}
+
+.roomCard {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  text-align: right;
+  cursor: pointer;
+  transition: .16s ease;
+}
+
+.roomCard:hover {
+  border-color: var(--brand);
+  background: var(--surface-soft);
+  transform: translateY(-1px);
+}
+
+.roomLiveIcon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand), var(--brand-light));
+  border-radius: 12px;
+}
+
+.roomCardInfo {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.roomCardInfo strong {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roomCardInfo small,
+.roomDescription {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.roomDescription {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roomCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.emptyState,
+.loading {
+  min-height: 155px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 20px;
+  color: var(--text-secondary);
+  background: var(--background);
+  border: 1px dashed var(--border);
+  border-radius: 13px;
+  text-align: center;
+  font-size: 9px;
+}
+
+.emptyState > svg {
+  color: var(--brand);
+}
+
+.emptyState strong {
+  color: var(--text);
+  font-size: 11px;
+}
+
+.createSection {
+  display: grid;
+  gap: 10px;
+}
+
+.createIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+
+.createSection > p {
+  margin: -5px 0 2px;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.8;
+}
+
+.createSection form {
+  display: grid;
+  gap: 10px;
+}
+
+.createSection label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.createSection label small {
+  display: inline;
+  font-weight: 400;
+}
+
+.createSection input,
+.createSection textarea,
+.invitePanel input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  font: inherit;
+  font-size: 9px;
+}
+
+.createSection textarea {
+  resize: vertical;
+}
+
+.createSection input:focus,
+.createSection textarea:focus,
+.invitePanel input:focus {
+  border-color: var(--brand);
+}
+
+.createButton,
+.joinButton {
+  min-height: 40px;
+  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.createButton:hover:not(:disabled),
+.joinButton:hover:not(:disabled) {
+  background: var(--brand-dark);
+}
+
+.createButton:disabled,
+.joinButton:disabled,
+.refreshButton:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.capacityNote {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.roomPanel {
+  min-height: 350px;
+}
+
+.roomToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.backButton {
+  color: var(--text-secondary);
+  background: var(--background);
+}
+
+.endButton {
+  color: #b83449;
+  background: color-mix(in srgb, #d94b5d 8%, var(--surface));
+  border-color: color-mix(in srgb, #d94b5d 24%, var(--border));
+}
+
+.roomHeading {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 28px 12px 20px;
+  text-align: center;
+}
+
+.liveBadge,
+.endedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  color: #267b57;
+  background: color-mix(in srgb, #42b883 12%, var(--surface));
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.liveBadge i {
+  width: 7px;
+  height: 7px;
+  background: #38a66d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #38a66d 15%, transparent);
+}
+
+.endedBadge {
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+}
+
+.roomHeading h2 {
+  margin: 3px 0 0;
+  font-size: clamp(17px, 3vw, 23px);
+}
+
+.roomHeading p,
+.roomHeading small {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.joinButton {
+  display: flex;
+  width: min(260px, 100%);
+  margin: 0 auto 20px;
+}
+
+.invitePanel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 13px;
+  padding: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.invitePanel > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.invitePanel strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+}
+
+.invitePanel small {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.inviteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.inviteActions button {
+  min-height: 31px;
+  color: var(--brand);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.inviteActions .revokeButton {
+  color: #b83449;
+}
+
+.invitePanel input {
+  grid-column: 1 / -1;
+  min-height: 32px;
+  font-size: 8px;
+}
+
+.joinedStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+  border-radius: 11px;
+  font-size: 9px;
+}
+
+.joinedStatus > svg {
+  color: var(--brand);
+}
+
+.joinedStatus > span {
+  flex: 1;
+}
+
+.micButton,
+.micEnabled,
+.requestButton {
+  min-height: 32px;
+  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+  white-space: nowrap;
+}
+
+.micEnabled {
+  background: #b83449;
+  border-color: #b83449;
+}
+
+.requestButton {
+  color: var(--brand);
+  background: var(--surface);
+}
+
+.participantSection {
+  padding: 13px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.participantSection > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.participantSection h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 11px;
+}
+
+.participantSection > header > span {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.participantList {
+  display: grid;
+}
+
+.participant {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.participant:last-child {
+  border-bottom: 0;
+}
+
+.avatar,
+.avatarSpeaker {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.avatarSpeaker {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--brand) 22%, var(--border));
+}
+
+.participantName {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.participantName strong {
+  overflow: hidden;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.participantName small {
+  color: var(--text-secondary);
+  font-size: 7px;
+}
+
+.moderationActions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.moderationActions button {
+  width: 30px;
+  min-height: 30px;
+  padding: 5px;
+  color: var(--brand);
+  background: var(--surface);
+}
+
+.moderationActions .removeButton {
+  color: #b83449;
+}
+
+.audioActive {
+  color: var(--brand);
+}
+
+.remoteAudio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 760px) {
+  .root {
+    min-height: calc(100vh - 132px);
+    padding-bottom: 155px;
+  }
+
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+
+  .invitePanel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .header {
+    align-items: flex-start;
+  }
+
+  .brandIcon {
+    width: 41px;
+    height: 41px;
+  }
+
+  .header p {
+    max-width: 220px;
+    line-height: 1.7;
+  }
+
+  .refreshButton {
+    width: 37px;
+    min-width: 37px;
+    height: 37px;
+    overflow: hidden;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .refreshButton svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .roomToolbar {
+    align-items: flex-start;
+  }
+
+  .roomToolbar button {
+    font-size: 8px;
+  }
+
+  .joinedStatus > span {
+    flex-basis: calc(100% - 35px);
+  }
+}

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
   BookOpenText,
   CheckCheck,
-  MessageCircle,
+  Radio,
   ShieldCheck,
   UsersRound,
   ChevronDown,
@@ -12,7 +12,6 @@ import {
   MessageSquareText,
   ClipboardCheck,
   FileImage,
-  Settings2,
   X
 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -29,19 +28,17 @@ import {
 import type { CommunityNotificationRecord } from "../../storage/models/storage.types";
 import { AuthScreen } from "./AuthScreen";
 import { ProfilePage } from "./ProfilePage";
-import { AccountSettingsPage } from "./AccountSettingsPage";
-import { ChatRoom } from "./ChatRoom";
-import { sendQuickContextMessage } from "../services/communityService";
-import type { ChatLinkContext } from "../../storage/models/storage.types";
+import { ClubRoom } from "./ClubRoom";
 import { AdvisorRoom } from "./AdvisorRoom";
 import { AnswerSheetBuilder } from "../../answer-sheets/components/AnswerSheetBuilder";
 import { OnlineReports } from "../../reports/components/OnlineReports";
 import { isApiConfigured } from "../../../services/api/client";
 import { isValidCommunityCode, normalizeCommunityCode } from "../services/communityCode";
 import { useAuth } from "../../auth/context/AuthProvider";
+import { useThemePreference } from "../../../shared/hooks/useThemePreference";
 import styles from "./CommunityAppShell.module.css";
 
-type AppSection = "library" | "chat" | "advisor" | "answer-sheet" | "profile" | "reports" | "settings";
+type AppSection = "library" | "clubs" | "advisor" | "answer-sheet" | "profile" | "reports";
 
 const NAV_ITEMS: Array<{
   id: AppSection;
@@ -56,10 +53,10 @@ const NAV_ITEMS: Array<{
     icon: BookOpenText
   },
   {
-    id: "chat",
-    label: "چت‌روم",
-    description: "گفت‌وگو و اشتراک فایل",
-    icon: MessageCircle
+    id: "clubs",
+    label: "کلاب",
+    description: "جلسات صوتی زنده",
+    icon: Radio
   },
   {
     id: "advisor",
@@ -85,15 +82,17 @@ const NAV_ITEMS: Array<{
     description: "حساب و اطلاعات شخصی",
     icon: UsersRound
   },
-  {
-    id: "settings",
-    label: "تنظیمات",
-    description: "تنظیم نوع حساب",
-    icon: Settings2
-  }
 ];
 
 export function CommunityAppShell() {
+  const [clubLink] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      roomId: params.get("club"),
+      inviteToken: params.get("invite")
+    };
+  });
+  const { theme, setTheme } = useThemePreference();
   const {
     status: authStatus,
     user: onlineUser,
@@ -103,17 +102,14 @@ export function CommunityAppShell() {
     refreshProfile,
     retry
   } = useAuth();
-  const [activeSection, setActiveSection] = useState<AppSection>("library");
+  const [activeSection, setActiveSection] = useState<AppSection>(
+    clubLink.roomId ? "clubs" : "library"
+  );
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [session, setSession] = useState<CommunitySession | null>();
   const [profileSetupError, setProfileSetupError] = useState<string | null>(null);
   const [profileSetupAttempt, setProfileSetupAttempt] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [chatTargetConversationId, setChatTargetConversationId] = useState<string | null>(null);
-  const clearChatTarget = useCallback(
-    () => setChatTargetConversationId(null),
-    []
-  );
   const notifications = useLiveQuery(
     () => session
       ? getCommunityNotifications(session.profile.id)
@@ -190,24 +186,6 @@ export function CommunityAppShell() {
     setActiveSection(section);
   };
 
-  const handleQuickContextMessage = async (recipientProfileId: string, context: ChatLinkContext) => {
-    if (!session) return;
-    try {
-      const conversation = await sendQuickContextMessage({
-        senderProfileId: session.profile.id,
-        senderName: session.profile.name,
-        recipientProfileId,
-        context
-      });
-      setChatTargetConversationId(conversation.id);
-      setActiveSection("chat");
-      setActiveDocumentId(null);
-    } catch (error) {
-      console.error("Sending a linked quick message failed:", error);
-      window.alert(error instanceof Error ? error.message : "ارسال پیام فوری ناموفق بود.");
-    }
-  };
-
   const openNotification = async (notification: CommunityNotificationRecord) => {
     if (!session) return;
     try {
@@ -215,8 +193,7 @@ export function CommunityAppShell() {
         await markCommunityNotificationRead(notification.id, session.profile.id);
       }
       if (notification.conversationId) {
-        setChatTargetConversationId(notification.conversationId);
-        setActiveSection("chat");
+        setActiveSection("clubs");
         setActiveDocumentId(null);
       } else if (notification.kind.includes("exam")) {
         setActiveSection("advisor");
@@ -326,7 +303,7 @@ export function CommunityAppShell() {
       className={styles.app}
       dir="rtl"
       data-editor-open={activeDocumentId ? "true" : undefined}
-      data-chat-open={displayedSection === "chat" ? "true" : undefined}
+      data-club-open={displayedSection === "clubs" ? "true" : undefined}
     >
       <header className={styles.topbar}>
         <a className={styles.brand} href="#" onClick={(event) => {
@@ -480,24 +457,21 @@ export function CommunityAppShell() {
           />
         ) : displayedSection === "library" ? (
           <LibraryHome onOpenDocument={setActiveDocumentId} />
-        ) : displayedSection === "chat" ? (
-          <ChatRoom
+        ) : displayedSection === "clubs" ? (
+          <ClubRoom
             profile={activeProfile}
-            targetConversationId={chatTargetConversationId}
-            onTargetConversationConsumed={clearChatTarget}
+            initialRoomId={clubLink.roomId}
+            initialInviteToken={clubLink.inviteToken}
           />
         ) : displayedSection === "advisor" ? (
           <AdvisorRoom
             profile={activeProfile}
             onOpenProfile={() => navigateToSection("profile")}
-            onQuickMessage={(recipientId, context) => void handleQuickContextMessage(recipientId, context)}
           />
         ) : displayedSection === "answer-sheet" ? (
-          activeProfile.role === "advisor" ? <AnswerSheetBuilder profile={activeProfile} /> : <AdvisorRoom profile={activeProfile} onOpenProfile={() => navigateToSection("profile")} onQuickMessage={(recipientId, context) => void handleQuickContextMessage(recipientId, context)} />
+          activeProfile.role === "advisor" ? <AnswerSheetBuilder profile={activeProfile} /> : <AdvisorRoom profile={activeProfile} onOpenProfile={() => navigateToSection("profile")} />
         ) : displayedSection === "reports" && isApiConfigured() ? (
           <OnlineReports isAdmin={onlineUser?.role === "admin"} />
-        ) : displayedSection === "settings" && onlineUser ? (
-          <AccountSettingsPage user={onlineUser} />
         ) : displayedSection === "profile" ? (
           <ProfilePage
             key={`${activeProfile.id}:${activeProfile.name}:${activeProfile.role}`}
@@ -505,6 +479,8 @@ export function CommunityAppShell() {
             profile={activeProfile}
             onProfileUpdated={handleProfileUpdated}
             onlineUser={onlineUser}
+            theme={theme}
+            onThemeChange={setTheme}
           />
         ) : (
           <LibraryHome onOpenDocument={setActiveDocumentId} />

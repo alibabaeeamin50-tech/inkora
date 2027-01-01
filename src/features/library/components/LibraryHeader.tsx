@@ -6,8 +6,6 @@ import {
   FolderOpen
 } from "lucide-react";
 
-import { ThemeToggle } from "../../../components/ui/ThemeToggle";
-
 import styles from "./LibraryHeader.module.css";
 
 interface LibraryHeaderProps {
@@ -38,8 +36,6 @@ export function LibraryHeader({
         </div>
 
         <div className={styles.actions}>
-          <ThemeToggle />
-
           <button
             type="button"
             className={styles.importButton}

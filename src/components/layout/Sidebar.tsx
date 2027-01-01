@@ -4,7 +4,6 @@
   FileText,
   CalendarDays,
   Palette,
-  Settings2,
   FolderOpen,
   PenTool
 } from "lucide-react";
@@ -74,11 +73,6 @@ export function Sidebar() {
       <div className={styles.spacer} />
 
       <div className={styles.bottom}>
-        <div className={styles.navItem}>
-          <Settings2 size={19} />
-          <span>تنظیمات</span>
-        </div>
-
         <div className={styles.storage}>
           <div className={styles.storageIcon}>
             <FolderOpen size={18} />

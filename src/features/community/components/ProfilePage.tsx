@@ -5,6 +5,7 @@ import {
   GraduationCap,
   LockKeyhole,
   Mail,
+  Palette,
   ShieldCheck,
   UserRound
 } from "lucide-react";
@@ -15,6 +16,7 @@ import type { CommunitySession } from "../services/communityService";
 import { updateCommunityProfileName } from "../services/communityService";
 import { requestPasswordReset } from "../../auth/services/authService";
 import { apiUpdateProfile, type ApiUser } from "../../../services/api/inkoraApi";
+import { APP_THEMES, type AppTheme } from "../../../shared/hooks/useThemePreference";
 import { CommunityRoleChange } from "./CommunityRoleChange";
 import styles from "./ProfilePage.module.css";
 
@@ -23,13 +25,17 @@ interface ProfilePageProps {
   profile: CommunityProfileRecord;
   onProfileUpdated: (profile: CommunityProfileRecord) => void;
   onlineUser?: ApiUser | null;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
 }
 
 export function ProfilePage({
   session,
   profile,
   onProfileUpdated,
-  onlineUser
+  onlineUser,
+  theme,
+  onThemeChange
 }: ProfilePageProps) {
   const [name, setName] = useState(profile.name);
   const [saving, setSaving] = useState(false);
@@ -189,6 +195,38 @@ export function ProfilePage({
             <button type="button" onClick={() => void handleCopyCode()}>
               <Copy size={15} /> کپی کد
             </button>
+          </div>
+        </section>
+
+        <section className={styles.themeCard} aria-labelledby="appearance-settings-heading">
+          <div className={styles.sectionHeading}>
+            <span><Palette size={17} /></span>
+            <div>
+              <h2 id="appearance-settings-heading">تنظیمات ظاهر</h2>
+              <p>تم انتخابی روی تمام بخش‌های برنامه اعمال می‌شود.</p>
+            </div>
+          </div>
+          <div className={styles.themeOptions} role="group" aria-label="انتخاب تم برنامه">
+            {APP_THEMES.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={theme === option.id ? styles.themeOptionSelected : styles.themeOption}
+                aria-pressed={theme === option.id}
+                onClick={() => onThemeChange(option.id)}
+              >
+                <span className={styles.themePreview} aria-hidden="true">
+                  {option.preview.map((color) => (
+                    <span key={color} style={{ background: color }} />
+                  ))}
+                </span>
+                <span className={styles.themeInfo}>
+                  <strong>{option.label}</strong>
+                  <small>{option.description}</small>
+                </span>
+                {theme === option.id && <Check size={16} aria-label="تم انتخاب‌شده" />}
+              </button>
+            ))}
           </div>
         </section>
 

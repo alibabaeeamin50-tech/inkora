@@ -17,7 +17,7 @@ async function register(email:string,communityRole:"student"|"advisor"="student"
 async function login(email:string){let token=tokenCache.get(email);if(!token){await register(email);token=tokenCache.get(email);}if(!token)throw new Error(`Local Supabase fixture setup failed for ${email}`);await register(email);return token;}
 async function loginAsAdmin(email:string){const token=await login(email);const id=userIds.get(email);if(!id)throw new Error("Missing local user id.");await (env.DB as D1Database).prepare("UPDATE users SET role='admin' WHERE id=?").bind(id).run();return token;}
 const auth=(token:string)=>({Authorization:`Bearer ${token}`});
-beforeAll(async()=>{installJwksFetchMock();mf=new Miniflare({modules:true,script:"export default { fetch(){ return new Response('ok') } }",d1Databases:["DB"],r2Buckets:["FILES"]});const DB=await mf.getD1Database("DB");for(const name of ["0001_initial.sql","0002_communication.sql","0003_study_and_chat.sql","0004_supabase_auth.sql","0005_community_role_change.sql","0006_community_codes.sql","0007_study_plan_structure.sql"]){const migration=await readFile(new URL(`../migrations/${name}`,import.meta.url),"utf8");for(const statement of migration.split(";").map((item)=>item.trim()).filter(Boolean))await DB.exec(`${statement};`);}await DB.exec("DELETE FROM rate_limit_attempts");env={DB,FILES:await mf.getR2Bucket("FILES"),APP_ORIGINS:"http://localhost:5173",MAX_UPLOAD_BYTES:"10485760",MAX_USER_FILES:"50",SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:TEST_PUBLISHABLE_KEY};});
+beforeAll(async()=>{installJwksFetchMock();mf=new Miniflare({modules:true,script:"export default { fetch(){ return new Response('ok') } }",d1Databases:["DB"],r2Buckets:["FILES"]});const DB=await mf.getD1Database("DB");for(const name of ["0001_initial.sql","0002_communication.sql","0003_study_and_chat.sql","0004_supabase_auth.sql","0005_community_role_change.sql","0006_community_codes.sql","0007_study_plan_structure.sql","0008_club_rooms.sql"]){const migration=await readFile(new URL(`../migrations/${name}`,import.meta.url),"utf8");for(const statement of migration.split(";").map((item)=>item.trim()).filter(Boolean))await DB.exec(`${statement};`);}await DB.exec("DELETE FROM rate_limit_attempts");env={DB,FILES:await mf.getR2Bucket("FILES"),APP_ORIGINS:"http://localhost:5173",MAX_UPLOAD_BYTES:"10485760",MAX_USER_FILES:"50",SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:TEST_PUBLISHABLE_KEY};});
 beforeEach(async()=>{const DB=env?.DB as {exec:(sql:string)=>Promise<unknown>}|undefined;if(DB)await DB.exec("DELETE FROM rate_limit_attempts");});
 afterAll(async()=>{vi.unstubAllGlobals();await mf?.dispose();});
 describe("INKORA Worker API with local D1/R2",()=>{
@@ -25,6 +25,47 @@ describe("INKORA Worker API with local D1/R2",()=>{
  it("health returns a safe unavailable status when D1 cannot be queried",async()=>{const configuredEnv=env;env={...env,DB:undefined};try{const health=await call("/api/v1/health");expect(health.status).toBe(503);expect(await health.json()).toEqual({ok:false,service:"inkora-api",version:1,database:{connected:false},storage:{fileAttachments:true}});}finally{env=configuredEnv;}});
  it("keeps internal password changes disabled while Supabase sessions remain valid",async()=>{const token=await login("password@example.test");expect((await call("/api/v1/auth/password",{method:"PATCH",headers:{...auth(token),"Content-Type":"application/json"},body:JSON.stringify({currentPassword:"unused-password-value",newPassword:"unused-new-password-value"})})).status).toBe(410);expect((await call("/api/v1/auth/me",{headers:auth(token)})).status).toBe(200);});
  it("synchronizes a Supabase identity with D1",async()=>{expect((await register("student@example.test")).status).toBe(200);const token=await login("student@example.test");expect((await call("/api/v1/auth/me",{headers:auth(token)})).status).toBe(200);});
+ it("creates advisor-hosted clubs, moderates speakers, and protects WebRTC signaling",async()=>{
+  await register("club-student@example.test");
+  const student=await login("club-student@example.test");
+  const studentCreate=await call("/api/v1/clubs/create",{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({title:"Student club"})});
+  expect(studentCreate.status, await studentCreate.clone().text()).toBe(403);
+
+  await register("club-advisor@example.test","advisor");
+  const advisor=await login("club-advisor@example.test");
+  const created=await call("/api/v1/clubs/create",{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({title:"Study room",description:"Open audio session"})});
+  expect(created.status).toBe(201);
+  const createdData=(await created.json() as {data:{room:{id:string};inviteToken:string}}).data;
+  expect(createdData.inviteToken).toHaveLength(72);
+  expect((await call("/api/v1/clubs/live",{headers:auth(student)})).status).toBe(200);
+  const deniedJoin=await call(`/api/v1/clubs/${createdData.room.id}/join`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({inviteToken:"x".repeat(72)})});
+  expect(deniedJoin.status).toBe(403);
+  const joined=await call(`/api/v1/clubs/${createdData.room.id}/join`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({inviteToken:createdData.inviteToken})});
+  expect(joined.status).toBe(201);
+  const repeatedJoin=await call(`/api/v1/clubs/${createdData.room.id}/join`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:"{}"});
+  expect(repeatedJoin.status).toBe(200);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/speak-request`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({requested:true})})).status).toBe(200);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/participants/${userIds.get("club-student@example.test")}/speaker`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({allowed:true})})).status).toBe(404);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/participants/${userIds.get("club-student@example.test")}/speaker`,{method:"POST",headers:{...auth(advisor),"Content-Type":"application/json"},body:JSON.stringify({allowed:true})})).status).toBe(200);
+  const room=(await (await call(`/api/v1/clubs/${createdData.room.id}`,{headers:auth(student)})).json() as {data:{self:{can_speak:number}}}).data;
+  expect(room.self.can_speak).toBe(1);
+
+  const signal=await call(`/api/v1/clubs/${createdData.room.id}/signals`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:JSON.stringify({toUserId:userIds.get("club-advisor@example.test"),type:"offer",payload:{sdp:"offer-sdp"}})});
+  expect(signal.status).toBe(201);
+  const inbox=await call(`/api/v1/clubs/${createdData.room.id}/signals?after=0`,{headers:auth(advisor)});
+  expect((await inbox.json() as {data:{signals:{type:string;payload:{sdp:string}}[]}}).data.signals).toEqual([
+   expect.objectContaining({type:"offer",payload:{sdp:"offer-sdp"}})
+  ]);
+
+  await register("club-outsider@example.test");
+  const outsider=await login("club-outsider@example.test");
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/signals?after=0`,{headers:auth(outsider)})).status).toBe(403);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/participants/${userIds.get("club-student@example.test")}`,{method:"DELETE",headers:auth(advisor)})).status).toBe(200);
+  const removedRejoin=await call(`/api/v1/clubs/${createdData.room.id}/join`,{method:"POST",headers:{...auth(student),"Content-Type":"application/json"},body:"{}"});
+  expect(removedRejoin.status).toBe(403);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/end`,{method:"POST",headers:auth(advisor)})).status).toBe(200);
+  expect((await call(`/api/v1/clubs/${createdData.room.id}/join`,{method:"POST",headers:{...auth(outsider),"Content-Type":"application/json"},body:"{}"})).status).toBe(409);
+ });
  it("connects a student to an advisor using the persistent mixed-character code",async()=>{
   await register("code-advisor@example.test","advisor");
   const advisor=await login("code-advisor@example.test");

@@ -13,7 +13,6 @@ import {
   ChevronRight,
   ClipboardCheck,
   LockKeyhole,
-  Link2,
   MoreVertical,
   Palette,
   Pencil,
@@ -29,7 +28,6 @@ import { toast } from "sonner";
 import type {
   CommunityProfileRecord,
   EndOfDayReportRecord,
-  ChatLinkContext,
   MorningReportRecord,
   PlanCellRecord,
   PlanColumnRecord,
@@ -89,7 +87,6 @@ interface WeeklyPlannerProps {
   onlineLinkId?: string;
   morningReports?: MorningReportRecord[];
   endOfDayReports?: EndOfDayReportRecord[];
-  onQuickMessage: (recipientProfileId: string, context: ChatLinkContext) => void;
 }
 
 const HIGHLIGHTS = [
@@ -150,8 +147,7 @@ export function WeeklyPlanner({
   advisor,
   onlineLinkId,
   morningReports,
-  endOfDayReports,
-  onQuickMessage
+  endOfDayReports
 }: WeeklyPlannerProps) {
   const isAdvisor = profile.role === "advisor";
   const [weekOffset, setWeekOffset] = useState(0);
@@ -281,9 +277,6 @@ export function WeeklyPlanner({
     title: cell.title,
     time: rows.find((row) => row.id === cell.rowId)?.title ?? "زمان ثبت نشده"
   }));
-
-  const linkedMessage = (context: ChatLinkContext) =>
-    onQuickMessage(isAdvisor ? student.id : advisor.id, context);
 
   const handleAddColumn = async () => {
     if (!plan) return;
@@ -539,7 +532,7 @@ export function WeeklyPlanner({
       </div>
 
       {!isAdvisor && todayEndReport && (
-        <EndOfDayReportSummary report={todayEndReport} onQuickMessage={linkedMessage} />
+        <EndOfDayReportSummary report={todayEndReport} />
       )}
 
       {isAdvisor && (
@@ -554,7 +547,6 @@ export function WeeklyPlanner({
               <EndOfDayAdvisorCard
                 key={report.id}
                 report={report}
-                onQuickMessage={linkedMessage}
                 onReview={async (decision, note) => {
                   try {
                     await reviewEndOfDayReport(profile, report, decision, note);
@@ -594,7 +586,6 @@ export function WeeklyPlanner({
                   </div>
                   <p>{report.body}</p>
                   {report.reviewNote && <small className={styles.reportReviewNote}>یادداشت مشاور: {report.reviewNote}</small>}
-                  <button type="button" className={styles.quickMessageLink} onClick={() => linkedMessage({ sourceType: "morning-report", sourceId: report.id, title: "گزارش صبحگاهی", subtitle: report.persianDateLabel })}><Link2 size={14} /> پیام دادن فوری درباره این گزارش</button>
                   {report.status === "submitted" && (
                     <div className={styles.reportActions}>
                       <button type="button" className={styles.approveReport} onClick={() => void handleReviewReport(report, "approved")}><Check size={14} /> پذیرش گزارش</button>
@@ -619,7 +610,6 @@ export function WeeklyPlanner({
           </div>
           <p>{todayReport.body}</p>
           {todayReport.reviewNote && <small>بازخورد مشاور: {todayReport.reviewNote}</small>}
-          <button type="button" className={styles.quickMessageLink} onClick={() => linkedMessage({ sourceType: "morning-report", sourceId: todayReport.id, title: "گزارش صبحگاهی", subtitle: todayReport.persianDateLabel })}><Link2 size={14} /> پیام دادن فوری درباره این گزارش</button>
         </section>
       ) : null}
 
@@ -783,13 +773,6 @@ export function WeeklyPlanner({
                       >
                         <MoreVertical size={15} />
                       </button>
-                    )}
-                    {cell && (
-                      <button type="button" className={styles.quickMessageCell}
-                        onClick={() => linkedMessage({ sourceType: "plan-cell", sourceId: cell.id, title: cell.title || "خانهٔ برنامه", subtitle: `${column.title} · ${row.title}` })}
-                        aria-label={`پیام دادن فوری درباره ${cell.title || "خانه برنامه"}`}
-                        title="پیام دادن فوری درباره این خانه"
-                      ><Link2 size={12} /> پیام فوری</button>
                     )}
                   </article>
                 );
@@ -1220,7 +1203,7 @@ function EndOfDayReportComposer({
   );
 }
 
-function EndOfDayReportSummary({ report, onQuickMessage }: { report: EndOfDayReportRecord; onQuickMessage: (context: ChatLinkContext) => void }) {
+function EndOfDayReportSummary({ report }: { report: EndOfDayReportRecord }) {
   const satisfaction = SATISFACTION_OPTIONS.find((option) => option.value === report.satisfaction)!;
   const [audioUrl, setAudioUrl] = useState("");
   useEffect(() => {
@@ -1238,19 +1221,16 @@ function EndOfDayReportSummary({ report, onQuickMessage }: { report: EndOfDayRep
       {report.weakness && <p className={styles.reportWeaknessText}><strong>نیاز به تقویت:</strong> {report.weakness}</p>}
       {audioUrl && <audio className={styles.reportAudio} controls src={audioUrl} />}
       {report.reviewNote && <p className={styles.endReviewNote}>بازخورد مشاور: {report.reviewNote}</p>}
-      <button type="button" className={styles.quickMessageLink} onClick={() => onQuickMessage({ sourceType: "end-of-day-report", sourceId: report.id, title: "گزارش نهایی روز", subtitle: report.persianDateLabel })}><Link2 size={14} /> پیام دادن فوری درباره این گزارش</button>
     </section>
   );
 }
 
 function EndOfDayAdvisorCard({
   report,
-  onReview,
-  onQuickMessage
+  onReview
 }: {
   report: EndOfDayReportRecord;
   onReview: (decision: "approved" | "rejected", note?: string) => Promise<void>;
-  onQuickMessage: (context: ChatLinkContext) => void;
 }) {
   const satisfaction = SATISFACTION_OPTIONS.find((option) => option.value === report.satisfaction)!;
   const [audioUrl, setAudioUrl] = useState("");
@@ -1269,7 +1249,6 @@ function EndOfDayAdvisorCard({
       {report.weakness && <p className={styles.reportWeaknessText}><strong>نیاز به تقویت:</strong> {report.weakness}</p>}
       {audioUrl && <audio className={styles.reportAudio} controls src={audioUrl} />}
       {report.reviewNote && <p className={styles.endReviewNote}>یادداشت قبلی: {report.reviewNote}</p>}
-      <button type="button" className={styles.quickMessageLink} onClick={() => onQuickMessage({ sourceType: "end-of-day-report", sourceId: report.id, title: "گزارش نهایی روز", subtitle: report.persianDateLabel })}><Link2 size={14} /> پیام دادن فوری درباره این گزارش</button>
       {report.status === "submitted" && <div className={styles.endReviewActions}>
         <button type="button" onClick={() => void onReview("approved")}><Check size={14} /> پذیرش</button>
         <button type="button" onClick={() => {
