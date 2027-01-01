@@ -33,8 +33,26 @@ export interface ApiStudyPlanCell {
   isTask: boolean;
   isCompleted: boolean;
   isLocked: boolean;
+  actual_study_seconds?: number;
   created_at: string;
   updated_at: string;
+}
+
+export type ApiStudySessionMode = "countdown" | "pomodoro25" | "pomodoro45";
+export type ApiStudySessionStatus = "active" | "paused" | "completed" | "stopped";
+
+export interface ApiStudySession {
+  id: string;
+  link_id: string;
+  cell_id: string;
+  student_user_id: string;
+  mode: ApiStudySessionMode;
+  planned_seconds: number;
+  elapsed_seconds: number;
+  status: ApiStudySessionStatus;
+  created_at: string;
+  updated_at: string;
+  ended_at: string | null;
 }
 
 export interface ApiStudyPlan {
@@ -97,6 +115,37 @@ function linkPath(linkId: string): string {
 export async function apiGetStudyPlan(linkId: string, weekStart: string) {
   return apiRequest<{ data: ApiStudyPlan }>(
     `${linkPath(linkId)}?weekStart=${encodeURIComponent(weekStart)}`
+  );
+}
+
+export async function apiCreateStudySession(
+  linkId: string,
+  input: {
+    weekStart: string;
+    cellId: string;
+    mode: ApiStudySessionMode;
+    plannedSeconds: number;
+  }
+) {
+  return apiRequest<{ data: ApiStudySession }>(`/counselor/links/${encodeURIComponent(linkId)}/study-sessions`, {
+    method: "POST",
+    body: JSON.stringify(input)
+  });
+}
+
+export async function apiGetActiveStudySession(linkId: string) {
+  return apiRequest<{ data: { session: ApiStudySession | null } }>(
+    `/counselor/links/${encodeURIComponent(linkId)}/study-sessions/active`
+  );
+}
+
+export async function apiUpdateStudySession(
+  sessionId: string,
+  input: { elapsedSeconds: number; status: ApiStudySessionStatus }
+) {
+  return apiRequest<{ data: ApiStudySession }>(
+    `/counselor/study-sessions/${encodeURIComponent(sessionId)}`,
+    { method: "PATCH", body: JSON.stringify(input) }
   );
 }
 

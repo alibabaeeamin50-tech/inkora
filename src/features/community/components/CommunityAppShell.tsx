@@ -107,6 +107,7 @@ export function CommunityAppShell() {
   );
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [session, setSession] = useState<CommunitySession | null>();
+  const [clubSessionActive, setClubSessionActive] = useState(false);
   const [profileSetupError, setProfileSetupError] = useState<string | null>(null);
   const [profileSetupAttempt, setProfileSetupAttempt] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -159,6 +160,7 @@ export function CommunityAppShell() {
       await signOut();
       setActiveSection("library");
       setActiveDocumentId(null);
+      setClubSessionActive(false);
     } catch (error) {
       console.error("Signing out failed.");
       window.alert(
@@ -449,6 +451,14 @@ export function CommunityAppShell() {
       </header>
 
       <div className={styles.main}>
+        <div hidden={Boolean(activeDocumentId) || displayedSection !== "clubs"}>
+          <ClubRoom
+            profile={activeProfile}
+            initialRoomId={clubLink.roomId}
+            initialInviteToken={clubLink.inviteToken}
+            onSessionActiveChange={setClubSessionActive}
+          />
+        </div>
         {activeDocumentId ? (
           <EditorWorkspace
             key={activeDocumentId}
@@ -458,11 +468,7 @@ export function CommunityAppShell() {
         ) : displayedSection === "library" ? (
           <LibraryHome onOpenDocument={setActiveDocumentId} />
         ) : displayedSection === "clubs" ? (
-          <ClubRoom
-            profile={activeProfile}
-            initialRoomId={clubLink.roomId}
-            initialInviteToken={clubLink.inviteToken}
-          />
+          null
         ) : displayedSection === "advisor" ? (
           <AdvisorRoom
             profile={activeProfile}
@@ -486,6 +492,18 @@ export function CommunityAppShell() {
           <LibraryHome onOpenDocument={setActiveDocumentId} />
         )}
       </div>
+
+      {clubSessionActive && displayedSection !== "clubs" && (
+        <button
+          type="button"
+          className={styles.activeClubSession}
+          onClick={() => navigateToSection("clubs")}
+        >
+          <Radio size={17} aria-hidden="true" />
+          <span>جلسهٔ کلاب در حال برگزاری است</span>
+          <strong>بازگشت به جلسه</strong>
+        </button>
+      )}
 
       {!activeDocumentId && <nav className={styles.mobileNavigation} aria-label="بخش‌های اصلی">
         {visibleNavItems.map((item) => {

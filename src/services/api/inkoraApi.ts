@@ -195,6 +195,7 @@ export interface ApiClubRoom {
   ended_at: string | null;
   participant_count?: number;
   joined?: number;
+  cover_image_type?: string | null;
 }
 
 export interface ApiClubParticipant {
@@ -220,8 +221,121 @@ export interface ApiClubSignal {
   createdAt: string;
 }
 
+export interface ApiClubChatMessage {
+  id: number;
+  room_id: string;
+  user_id: string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface ApiClubReaction {
+  id: number;
+  user_id: string;
+  display_name: string;
+  emoji: string;
+  created_at: string;
+}
+
+export interface ApiClubRecordingConsent {
+  user_id: string;
+  display_name: string;
+  status: "pending" | "accepted" | "declined";
+  responded_at: string | null;
+}
+
+export interface ApiClubRecordingSession {
+  id: string;
+  room_id: string;
+  started_by: string;
+  status: "pending" | "recording" | "declined" | "ended" | "cancelled";
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
 export async function apiListLiveClubs() {
   return apiRequest<{ data: ApiClubRoom[] }>("/clubs/live");
+}
+
+export async function apiListClubHistory() {
+  return apiRequest<{ data: ApiClubRoom[] }>("/clubs/history");
+}
+
+export async function apiUploadClubImage(roomId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<{ data: { roomId: string; imageType: string } }>(
+    `/clubs/${encodeURIComponent(roomId)}/image`,
+    { method: "PUT", body: form }
+  );
+}
+
+export async function apiGetClubImage(roomId: string) {
+  return apiRequestBlob(`/clubs/${encodeURIComponent(roomId)}/image`);
+}
+
+export async function apiListClubChat(roomId: string, after: number) {
+  const query = new URLSearchParams({ after: String(after) });
+  return apiRequest<{ data: { messages: ApiClubChatMessage[] } }>(
+    `/clubs/${encodeURIComponent(roomId)}/chat?${query}`
+  );
+}
+
+export async function apiSendClubChat(roomId: string, body: string) {
+  return apiRequest<{ data: ApiClubChatMessage }>(`/clubs/${encodeURIComponent(roomId)}/chat`, {
+    method: "POST",
+    body: JSON.stringify({ body })
+  });
+}
+
+export async function apiListClubReactions(roomId: string, after: number) {
+  const query = new URLSearchParams({ after: String(after) });
+  return apiRequest<{ data: { reactions: ApiClubReaction[] } }>(
+    `/clubs/${encodeURIComponent(roomId)}/reactions?${query}`
+  );
+}
+
+export async function apiSendClubReaction(roomId: string, emoji: string) {
+  return apiRequest<{ data: { id: number } }>(`/clubs/${encodeURIComponent(roomId)}/reactions`, {
+    method: "POST",
+    body: JSON.stringify({ emoji })
+  });
+}
+
+export async function apiStartClubRecording(roomId: string) {
+  return apiRequest<{ data: { id: string; roomId: string; startedBy: string; status: string } }>(
+    `/clubs/${encodeURIComponent(roomId)}/recordings`,
+    { method: "POST" }
+  );
+}
+
+export async function apiGetClubRecording(roomId: string) {
+  return apiRequest<{
+    data: {
+      session: ApiClubRecordingSession | null;
+      consents: ApiClubRecordingConsent[];
+    };
+  }>(`/clubs/${encodeURIComponent(roomId)}/recordings`);
+}
+
+export async function apiRespondClubRecordingConsent(
+  roomId: string,
+  sessionId: string,
+  accepted: boolean
+) {
+  return apiRequest<{ data: { status: ApiClubRecordingSession["status"] } }>(
+    `/clubs/${encodeURIComponent(roomId)}/recordings/${encodeURIComponent(sessionId)}/consent`,
+    { method: "POST", body: JSON.stringify({ accepted }) }
+  );
+}
+
+export async function apiEndClubRecording(roomId: string, sessionId: string) {
+  return apiRequest<{ data: { ended: boolean } }>(
+    `/clubs/${encodeURIComponent(roomId)}/recordings/${encodeURIComponent(sessionId)}/end`,
+    { method: "POST" }
+  );
 }
 
 export async function apiCreateClub(title: string, description: string) {

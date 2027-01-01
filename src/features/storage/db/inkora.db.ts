@@ -11,6 +11,9 @@ import type {
   ChatAttachmentRecord,
   ChatConversationRecord,
   ChatMessageRecord,
+  ClubRecordingRecord,
+  StudyRoomSettingRecord,
+  StudySessionRecord,
   CommunityContactRecord,
   CommunityNotificationRecord,
   CommunityProfileRecord,
@@ -36,6 +39,9 @@ export class InkoraDatabase extends Dexie {
   documentFolders!: Table<DocumentFolderRecord, string>;
 
   media!: Table<MediaBlobRecord, string>;
+  clubRecordings!: Table<ClubRecordingRecord, string>;
+  studySessions!: Table<StudySessionRecord, string>;
+  studyRoomSettings!: Table<StudyRoomSettingRecord, string>;
 
   settings!: Table<AppSettingRecord, string>;
 
@@ -194,6 +200,15 @@ export class InkoraDatabase extends Dexie {
         });
         await transaction.table("settings").delete("community.sessionAccountId");
       });
+
+    this.version(14).stores({
+      clubRecordings: "id, roomId, sessionId, speakerId, createdAt"
+    });
+
+    this.version(15).stores({
+      studySessions: "id, studentProfileId, cellId, status, createdAt",
+      studyRoomSettings: "id, updatedAt"
+    });
   }
 }
 

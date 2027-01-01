@@ -125,6 +125,7 @@ export function mapStudyPlanCell(planId: string, cell: ApiStudyPlanCell): PlanCe
     iconSize: payload.iconSize,
     iconPosition: payload.iconPosition,
     textStyle: payload.textStyle,
+    actualStudySeconds: cell.actual_study_seconds ?? 0,
     createdAt: parseTimestamp(cell.created_at),
     updatedAt: parseTimestamp(cell.updated_at)
   };

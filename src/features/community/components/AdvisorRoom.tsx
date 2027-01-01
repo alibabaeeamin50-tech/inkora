@@ -31,6 +31,7 @@ import {
   getConsultationLinksForAdvisor
 } from "../services/communityService";
 import { WeeklyPlanner } from "../../counselor-room/weekly-planner/components/WeeklyPlanner";
+import { StudyRoom } from "../../counselor-room/study-room/components/StudyRoom";
 import { ExamCenter } from "../../counselor-room/exams/components/ExamCenter";
 import {
   apiCreateCounselorLink,
@@ -428,6 +429,14 @@ export function AdvisorRoom({ profile, onOpenProfile }: AdvisorRoomProps) {
           onlineLinkId={onlineSelection?.link.id}
           morningReports={morningReports}
           endOfDayReports={endOfDayReports}
+        />
+      )}
+
+      {profile?.role === "student" && (
+        <StudyRoom
+          student={profile}
+          onlineLinkId={onlineSelection?.link.id}
+          advisorProfileId={plannerAdvisor?.id || studentAdvisorProfile?.id}
         />
       )}
 

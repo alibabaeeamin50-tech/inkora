@@ -14,6 +14,7 @@ import type {
 import { inkoraDB } from "../../../storage/db/inkora.db";
 import { getPersianToday, getPersianWeekInfo } from "../utils/persianWeek";
 import { weeklyPlannerRepository } from "../repositories/dexieWeeklyPlannerRepository";
+import { apiCreateCounselorReport } from "../../../../services/api/counselorReportsApi";
 
 function requireAdvisor(profile: CommunityProfileRecord): void {
   if (profile.role !== "advisor") {
@@ -475,7 +476,14 @@ export async function reviewMorningReport(
 }
 
 export function isEndOfDayReportOpen(now = new Date()): boolean {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tehran",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(now);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const minutes = value("hour") * 60 + value("minute");
   return minutes >= 20 * 60 && minutes < 23 * 60;
 }
 
@@ -491,7 +499,8 @@ export async function submitEndOfDayReport(
     voiceNote: Blob;
     voiceMimeType: string;
     voiceDurationMs: number;
-  }
+  },
+  onlineLinkId?: string
 ): Promise<EndOfDayReportRecord> {
   requireStudent(student);
   if (!isEndOfDayReportOpen()) throw new Error("ثبت گزارش نهایی فقط از ساعت ۲۰ تا پیش از ۲۳ امکان‌پذیر است.");
@@ -512,13 +521,16 @@ export async function submitEndOfDayReport(
   const todayColumn = columns.find((column) => column.isoDate === today.isoDate);
   if (!todayColumn) throw new Error("روز جاری در برنامه هفتگی پیدا نشد.");
   const rowById = new Map(rows.map((row) => [row.id, row.title]));
-  const completedTasks = cells
-    .filter((cell) => cell.columnId === todayColumn.id && cell.isTask && !cell.isLocked && cell.isCompleted)
+  const todayTasks = cells
+    .filter((cell) => cell.columnId === todayColumn.id && cell.isTask && !cell.isLocked);
+  const completedTasks = todayTasks
+    .filter((cell) => cell.isCompleted)
     .map((cell) => ({
       cellId: cell.id,
       title: cell.title,
       dayTitle: todayColumn.title,
-      timeTitle: rowById.get(cell.rowId) ?? "زمان ثبت نشده"
+      timeTitle: rowById.get(cell.rowId) ?? "زمان ثبت نشده",
+      studySeconds: cell.actualStudySeconds ?? 0
     }));
   const [gradedAttempts, approvedManualResults] = await Promise.all([
     inkoraDB.examAttempts.where("studentProfileId").equals(student.id).toArray(),
@@ -560,10 +572,26 @@ export async function submitEndOfDayReport(
     reportDateIso: today.isoDate, persianDateLabel: today.label,
     testCount: input.testCount, writtenQuestionCount: input.writtenQuestionCount,
     satisfaction: input.satisfaction, weakness: input.weakness.trim(),
-    completedTasks, examResults, voiceNote: input.voiceNote, voiceMimeType: input.voiceMimeType,
+    completedTasks,
+    totalStudySeconds: todayTasks.reduce((total, cell) => total + (cell.actualStudySeconds ?? 0), 0),
+    examResults, voiceNote: input.voiceNote, voiceMimeType: input.voiceMimeType,
     voiceDurationMs: input.voiceDurationMs, status: "submitted",
     submittedAt: now, createdAt: now, updatedAt: now
   };
+  if (onlineLinkId) {
+    const response = await apiCreateCounselorReport(onlineLinkId, "final", today.isoDate, {
+      planId: report.planId,
+      persianDateLabel: report.persianDateLabel,
+      testCount: report.testCount,
+      writtenQuestionCount: report.writtenQuestionCount,
+      satisfaction: report.satisfaction,
+      weakness: report.weakness,
+      completedTasks: report.completedTasks,
+      totalStudySeconds: report.totalStudySeconds,
+      examResults: report.examResults
+    });
+    report.remoteReportId = response.data.id;
+  }
   await weeklyPlannerRepository.saveEndOfDayReport(report);
   await weeklyPlannerRepository.logActivity({
     id: nanoid(), actorProfileId: student.id, advisorProfileId,

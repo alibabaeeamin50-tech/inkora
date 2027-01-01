@@ -35,6 +35,8 @@ import {
   type StudyPlanContext
 } from "./onlineStudyPlanMapper";
 
+const inFlightStudyPlanSyncs = new Map<string, Promise<WeeklyPlanRecord>>();
+
 async function replacePlanRecords<T extends { id: string }>(
   table: Table<T, string>,
   planId: string,
@@ -47,7 +49,18 @@ async function replacePlanRecords<T extends { id: string }>(
   if (records.length) await table.bulkPut(records);
 }
 
-export async function syncOnlineStudyPlan(context: StudyPlanContext): Promise<WeeklyPlanRecord> {
+export function syncOnlineStudyPlan(context: StudyPlanContext): Promise<WeeklyPlanRecord> {
+  const key = `${context.linkId}:${context.week.weekStartIso}`;
+  const inFlight = inFlightStudyPlanSyncs.get(key);
+  if (inFlight) return inFlight;
+  const pending = loadOnlineStudyPlan(context);
+  inFlightStudyPlanSyncs.set(key, pending);
+  return pending.finally(() => {
+    if (inFlightStudyPlanSyncs.get(key) === pending) inFlightStudyPlanSyncs.delete(key);
+  });
+}
+
+async function loadOnlineStudyPlan(context: StudyPlanContext): Promise<WeeklyPlanRecord> {
   const [planResponse, moveRequestResponse] = await Promise.all([
     apiGetStudyPlan(context.linkId, context.week.weekStartIso),
     apiListStudyPlanMoveRequests(context.linkId, context.week.weekStartIso)

@@ -1,0 +1,746 @@
+.studyRoom {
+  --study-background-image: none;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 24px 0;
+  padding: clamp(18px, 3vw, 32px);
+  color: var(--text, #f7f5ff);
+  background:
+    linear-gradient(128deg, rgba(20, 18, 49, .96), rgba(32, 24, 72, .9) 54%, rgba(24, 45, 75, .88)),
+    var(--study-background-image);
+  background-position: center;
+  background-size: cover;
+  border: 1px solid color-mix(in srgb, var(--brand, #9c8aff) 28%, transparent);
+  border-radius: 28px;
+  box-shadow: 0 25px 70px rgba(27, 17, 67, .2);
+}
+
+.studyRoom::before,
+.studyRoom::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+
+.studyRoom::before {
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(184, 132, 255, .24), transparent 27%),
+    radial-gradient(circle at 84% 78%, rgba(69, 208, 213, .18), transparent 25%);
+  animation: ambient-shift 16s ease-in-out infinite alternate;
+}
+
+.studyRoom::after {
+  inset: 0;
+  opacity: .12;
+  background-image: radial-gradient(rgba(255, 255, 255, .75) .7px, transparent .7px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(130deg, #000, transparent 76%);
+}
+
+.ambientGlow {
+  position: absolute;
+  z-index: -1;
+  top: 22%;
+  left: 45%;
+  width: 320px;
+  height: 320px;
+  background: rgba(131, 95, 255, .14);
+  border-radius: 50%;
+  filter: blur(55px);
+  animation: glow-breathe 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 23px;
+}
+
+.heading {
+  max-width: 650px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #c7baff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.heading h2 {
+  margin: 8px 0 5px;
+  color: #fff;
+  font-size: clamp(21px, 3vw, 30px);
+  letter-spacing: -.03em;
+}
+
+.heading p {
+  margin: 0;
+  color: rgba(243, 240, 255, .67);
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.backgroundButton,
+.fullscreenButton,
+.clearBackground {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #f8f5ff;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .15);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.backgroundButton:hover,
+.fullscreenButton:hover,
+.clearBackground:hover {
+  background: rgba(255, 255, 255, .17);
+  transform: translateY(-1px);
+}
+
+.backgroundButton input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.clearBackground {
+  color: #ffd8e2;
+}
+
+.workspace {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, .78fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.taskSidebar,
+.timerCard,
+.noTaskCard {
+  background: rgba(18, 17, 42, .58);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 22px;
+  backdrop-filter: blur(22px);
+}
+
+.taskSidebar {
+  overflow: hidden;
+}
+
+.taskListHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 17px 16px 12px;
+}
+
+.taskListHeading > div,
+.taskCard,
+.taskCardTop,
+.taskCardBottom {
+  display: flex;
+}
+
+.taskListHeading > div {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.taskListHeading small {
+  color: #afa7ce;
+  font-size: 9px;
+}
+
+.taskListHeading strong {
+  color: white;
+  font-size: 13px;
+}
+
+.taskListHeading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c9c1e7;
+  font-size: 10px;
+  direction: ltr;
+}
+
+.taskList {
+  max-height: 440px;
+  display: grid;
+  gap: 8px;
+  overflow: auto;
+  padding: 0 10px 12px;
+  scrollbar-color: rgba(255, 255, 255, .2) transparent;
+}
+
+.taskCard {
+  width: 100%;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  color: #d8d4e9;
+  text-align: right;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid transparent;
+  border-radius: 15px;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+
+.taskCard:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .09);
+  transform: translateY(-1px);
+}
+
+.taskCard:disabled {
+  opacity: .72;
+  cursor: default;
+}
+
+.taskCardSelected {
+  background: linear-gradient(110deg, rgba(151, 118, 255, .2), rgba(80, 193, 210, .1));
+  border-color: rgba(187, 163, 255, .48);
+}
+
+.taskCardTop,
+.taskCardBottom {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.taskCardTop strong {
+  overflow: hidden;
+  color: white;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskCardTop small {
+  padding: 3px 7px;
+  color: #b8fff0;
+  background: rgba(58, 203, 165, .16);
+  border-radius: 20px;
+  font-size: 8px;
+}
+
+.taskCard > span:nth-child(2) {
+  color: #aaa4c2;
+  font-size: 9px;
+}
+
+.taskCardBottom {
+  color: #bbb4d3;
+  font-size: 9px;
+}
+
+.taskCardBottom svg {
+  color: #78e4be;
+}
+
+.timerColumn {
+  display: grid;
+  gap: 12px;
+}
+
+.timerCard {
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(16px, 3vw, 28px);
+  text-align: center;
+}
+
+.timerTopline {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.liveStatus,
+.timerMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  color: #d9d4ec;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 30px;
+  font-size: 9px;
+}
+
+.liveStatus i {
+  width: 7px;
+  height: 7px;
+  background: #a99cff;
+  border-radius: 50%;
+}
+
+.liveStatus:has(i) i {
+  animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+.timerMode {
+  color: #bdb2f7;
+}
+
+.taskIdentity {
+  margin: 16px 0 8px;
+}
+
+.taskIdentity small {
+  color: #b3abc9;
+  font-size: 9px;
+}
+
+.taskIdentity h3 {
+  max-width: min(80vw, 540px);
+  overflow: hidden;
+  margin: 4px auto;
+  color: white;
+  font-size: clamp(17px, 2.4vw, 22px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskIdentity span {
+  color: #c9c0df;
+  font-size: 10px;
+}
+
+.timerFace {
+  width: clamp(185px, 27vw, 240px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin: 9px auto;
+  padding: 8px;
+  background: conic-gradient(from -90deg, #b6a0ff var(--timer-progress), rgba(255, 255, 255, .1) var(--timer-progress));
+  border-radius: 50%;
+  box-shadow: 0 0 50px rgba(155, 126, 255, .12);
+  transition: background .4s linear;
+}
+
+.timerOrb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ded5ff;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(110, 97, 167, .24), transparent 53%),
+    rgba(19, 17, 45, .96);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  box-shadow: inset 0 0 35px rgba(155, 126, 255, .12);
+}
+
+.timerOrb strong {
+  color: white;
+  font-size: clamp(34px, 5vw, 48px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: .04em;
+  direction: ltr;
+}
+
+.timerOrb span {
+  color: #aaa2c5;
+  font-size: 9px;
+}
+
+.timerMetrics {
+  width: min(100%, 470px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 12px 0;
+}
+
+.timerMetrics span {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 13px;
+}
+
+.timerMetrics small {
+  color: #aaa4c3;
+  font-size: 9px;
+}
+
+.timerMetrics strong {
+  color: #f8f5ff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.modePicker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 4px;
+  background: rgba(4, 5, 21, .27);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 15px;
+}
+
+.modeButton,
+.modeActive {
+  min-height: 33px;
+  padding: 7px 10px;
+  color: #bdb7d1;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.modeButton:disabled {
+  cursor: default;
+}
+
+.modeActive {
+  color: #fff;
+  background: linear-gradient(120deg, rgba(140, 116, 255, .53), rgba(90, 193, 210, .25));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+
+.timerControls {
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.startButton,
+.pauseButton,
+.stopButton {
+  min-height: 41px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 17px;
+  color: #211a43;
+  background: linear-gradient(110deg, #cab8ff, #a1ecdf);
+  border: 0;
+  border-radius: 13px;
+  box-shadow: 0 8px 22px rgba(119, 106, 230, .18);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pauseButton {
+  color: #f9f6ff;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: none;
+}
+
+.stopButton {
+  color: #ffd6df;
+  background: rgba(255, 91, 130, .13);
+  border: 1px solid rgba(255, 131, 160, .2);
+  box-shadow: none;
+}
+
+.completedMessage {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a4f3d5;
+  font-size: 11px;
+}
+
+.syncError {
+  width: min(100%, 470px);
+  display: grid;
+  gap: 7px;
+  margin-top: 11px;
+  padding: 9px 11px;
+  color: #ffe1e7;
+  background: rgba(205, 47, 94, .19);
+  border: 1px solid rgba(255, 143, 170, .2);
+  border-radius: 12px;
+  font-size: 10px;
+}
+
+.syncError button {
+  justify-self: start;
+  padding: 4px 0;
+  color: #ffd3dd;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.timerHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  color: #c8c1dc;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 15px;
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.timerHint svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #c5b5ff;
+}
+
+.noTaskCard,
+.stateMessage {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 25px;
+  color: #dcd6ee;
+  text-align: center;
+  background: rgba(18, 17, 42, .55);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 22px;
+  backdrop-filter: blur(18px);
+}
+
+.scheduleSyncNotice {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  color: #ffe1e7;
+  background: rgba(205, 47, 94, .19);
+  border: 1px solid rgba(255, 143, 170, .2);
+  border-radius: 12px;
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.noTaskCard svg,
+.stateMessage svg {
+  color: #c5b4ff;
+}
+
+.noTaskCard h3,
+.noTaskCard p {
+  margin: 0;
+}
+
+.noTaskCard h3,
+.stateMessage strong {
+  color: white;
+  font-size: 14px;
+}
+
+.noTaskCard p,
+.stateMessage span {
+  max-width: 430px;
+  color: #b7b0cc;
+  font-size: 11px;
+  line-height: 1.9;
+}
+
+.stateMessage {
+  min-height: 170px;
+  font-size: 12px;
+}
+
+.fullscreen {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  margin: 0;
+  padding: clamp(12px, 3vw, 32px);
+  border: 0;
+  border-radius: 0;
+}
+
+.fullscreen .header {
+  flex: 0 0 auto;
+}
+
+.fullscreen .workspace {
+  flex: 1;
+  align-items: center;
+  grid-template-columns: minmax(230px, .75fr) minmax(0, 1.5fr);
+}
+
+.fullscreen .timerCard {
+  min-height: min(720px, calc(100dvh - 180px));
+  justify-content: center;
+}
+
+.fullscreen .taskList {
+  max-height: min(65vh, 620px);
+}
+
+.studyRoom:fullscreen {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+@keyframes ambient-shift {
+  from { transform: translate3d(-1%, -1%, 0) scale(1); }
+  to { transform: translate3d(1%, 1%, 0) scale(1.05); }
+}
+
+@keyframes glow-breathe {
+  50% { opacity: .48; transform: scale(1.13); }
+}
+
+@keyframes status-pulse {
+  50% { opacity: .45; box-shadow: 0 0 12px currentColor; }
+}
+
+@media (max-width: 760px) {
+  .studyRoom {
+    margin: 15px 0;
+    padding: 17px;
+    border-radius: 22px;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .headerActions {
+    justify-content: flex-start;
+  }
+
+  .workspace,
+  .fullscreen .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taskList {
+    max-height: 190px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timerCard {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 460px) {
+  .studyRoom {
+    padding: 13px;
+  }
+
+  .heading p {
+    font-size: 10px;
+  }
+
+  .headerActions {
+    width: 100%;
+  }
+
+  .backgroundButton,
+  .fullscreenButton,
+  .clearBackground {
+    min-height: 35px;
+    padding-inline: 9px;
+    font-size: 9px;
+  }
+
+  .taskList {
+    grid-template-columns: 1fr;
+  }
+
+  .timerCard {
+    padding: 14px 11px;
+  }
+
+  .timerMetrics {
+    gap: 6px;
+  }
+
+  .modePicker {
+    width: 100%;
+  }
+
+  .modeButton,
+  .modeActive {
+    flex: 1;
+    padding-inline: 6px;
+    font-size: 8px;
+  }
+
+  .fullscreen .header {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studyRoom::before,
+  .ambientGlow,
+  .liveStatus i {
+    animation: none;
+  }
+}

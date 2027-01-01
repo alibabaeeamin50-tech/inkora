@@ -62,6 +62,9 @@ async function refreshPresence(db: D1Database, roomId?: string): Promise<void> {
   );
   if (roomId) await endRooms.bind(roomId).run();
   else await endRooms.run();
+  await db.prepare(
+    "UPDATE club_recording_sessions SET status=CASE WHEN status='pending' THEN 'cancelled' ELSE 'ended' END,ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE status IN ('pending','recording') AND room_id IN (SELECT id FROM club_rooms WHERE status='ended')"
+  ).run();
 }
 
 async function activeParticipants(
@@ -83,6 +86,27 @@ async function createInvite(db: D1Database, roomId: string): Promise<string> {
   return token;
 }
 
+async function cancelPendingRecordingConsent(
+  db: D1Database,
+  roomId: string,
+  userId: string
+): Promise<void> {
+  const declined = await db.prepare(
+    "UPDATE club_recording_consents SET status='declined',responded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND status='pending' AND session_id IN (SELECT id FROM club_recording_sessions WHERE room_id=? AND status='pending')"
+  ).bind(userId, roomId).run();
+  if (declined.meta.changes) {
+    await db.prepare(
+      "UPDATE club_recording_sessions SET status='declined',ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE room_id=? AND status='pending'"
+    ).bind(roomId).run();
+  }
+}
+
+async function endRoomRecordings(db: D1Database, roomId: string): Promise<void> {
+  await db.prepare(
+    "UPDATE club_recording_sessions SET status=CASE WHEN status='pending' THEN 'cancelled' ELSE 'ended' END,ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE room_id=? AND status IN ('pending','recording')"
+  ).bind(roomId).run();
+}
+
 export const clubRoutes = new Hono<AppEnv>();
 
 clubRoutes.use("*", auth);
@@ -91,9 +115,77 @@ clubRoutes.get("/live", async (c) => {
   const db = c.env.DB;
   await refreshPresence(db);
   const rooms = await db.prepare(
-    "SELECT r.id,r.host_user_id,u.display_name host_name,r.title,r.description,r.status,r.created_at,r.started_at,(SELECT COUNT(*) FROM club_participants p WHERE p.room_id=r.id AND p.left_at IS NULL AND p.removed_at IS NULL) participant_count,EXISTS(SELECT 1 FROM club_participants me WHERE me.room_id=r.id AND me.user_id=? AND me.left_at IS NULL AND me.removed_at IS NULL) joined FROM club_rooms r JOIN users u ON u.id=r.host_user_id WHERE r.status='live' ORDER BY r.started_at DESC LIMIT 100"
+    "SELECT r.id,r.host_user_id,u.display_name host_name,r.title,r.description,r.status,r.created_at,r.started_at,r.cover_image_type,(SELECT COUNT(*) FROM club_participants p WHERE p.room_id=r.id AND p.left_at IS NULL AND p.removed_at IS NULL) participant_count,EXISTS(SELECT 1 FROM club_participants me WHERE me.room_id=r.id AND me.user_id=? AND me.left_at IS NULL AND me.removed_at IS NULL) joined FROM club_rooms r JOIN users u ON u.id=r.host_user_id WHERE r.status='live' ORDER BY r.started_at DESC LIMIT 100"
   ).bind(c.get("user").id).all();
   return c.json({ data: rooms.results });
+});
+
+clubRoutes.get("/history", async (c) => {
+  await refreshPresence(c.env.DB);
+  const rooms = await c.env.DB.prepare(
+    "SELECT r.id,r.host_user_id,u.display_name host_name,r.title,r.description,r.status,r.created_at,r.started_at,r.ended_at,r.cover_image_type,(SELECT COUNT(*) FROM club_participants p WHERE p.room_id=r.id) participant_count FROM club_rooms r JOIN users u ON u.id=r.host_user_id WHERE r.status='ended' ORDER BY COALESCE(r.ended_at,r.started_at) DESC LIMIT 100"
+  ).all();
+  return c.json({ data: rooms.results });
+});
+
+clubRoutes.get("/:roomId/image", async (c) => {
+  const room = await c.env.DB.prepare(
+    "SELECT cover_image_key,cover_image_type FROM club_rooms WHERE id=?"
+  ).bind(c.req.param("roomId")).first<{ cover_image_key: string | null; cover_image_type: string | null }>();
+  if (!room?.cover_image_key || !room.cover_image_type) {
+    return c.json({ error: { code: "CLUB_IMAGE_NOT_FOUND" } }, 404);
+  }
+  if (!c.env.FILES) return c.json({ error: { code: "FILE_STORAGE_UNAVAILABLE" } }, 503);
+  const image = await c.env.FILES.get(room.cover_image_key);
+  if (!image) return c.json({ error: { code: "CLUB_IMAGE_NOT_FOUND" } }, 404);
+  return new Response(image.body, {
+    headers: {
+      "Content-Type": room.cover_image_type,
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+});
+
+clubRoutes.put("/:roomId/image", async (c) => {
+  const db = c.env.DB;
+  const roomId = c.req.param("roomId");
+  const room = await roomById(db, roomId);
+  if (!room || room.host_user_id !== c.get("user").id) {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  if (room.status !== "live") return c.json({ error: { code: "CLUB_ENDED" } }, 409);
+  if (!c.env.FILES) return c.json({ error: { code: "FILE_STORAGE_UNAVAILABLE" } }, 503);
+  const form = await c.req.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return c.json({ error: { code: "FILE_REQUIRED" } }, 400);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return c.json({ error: { code: "FILE_TYPE_NOT_ALLOWED", message: "فقط تصویر JPEG، PNG یا WebP مجاز است." } }, 415);
+  }
+  if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+    return c.json({ error: { code: "FILE_SIZE_LIMIT", maxBytes: 5 * 1024 * 1024 } }, 413);
+  }
+  const previous = await db.prepare("SELECT cover_image_key FROM club_rooms WHERE id=?")
+    .bind(roomId).first<{ cover_image_key: string | null }>();
+  const key = `club-covers/${roomId}/${randomId()}`;
+  await c.env.FILES.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type, cacheControl: "private, max-age=300" }
+  });
+  try {
+    const updated = await db.prepare("UPDATE club_rooms SET cover_image_key=?,cover_image_type=? WHERE id=? AND host_user_id=? AND status='live'")
+      .bind(key, file.type, roomId, c.get("user").id).run();
+    if (updated.meta.changes !== 1) {
+      await c.env.FILES.delete(key);
+      return c.json({ error: { code: "CLUB_ENDED" } }, 409);
+    }
+  } catch (error) {
+    await c.env.FILES.delete(key);
+    throw error;
+  }
+  if (previous?.cover_image_key && previous.cover_image_key !== key) {
+    await c.env.FILES.delete(previous.cover_image_key);
+  }
+  return c.json({ data: { roomId, imageType: file.type } });
 });
 
 clubRoutes.post("/create", async (c) => {
@@ -174,6 +266,12 @@ clubRoutes.post("/:roomId/join", async (c) => {
   }
   if (existing && !existing.left_at) {
     return c.json({ data: { participant: existing, alreadyJoined: true } });
+  }
+  const recording = await db.prepare(
+    "SELECT id FROM club_recording_sessions WHERE room_id=? AND status IN ('pending','recording')"
+  ).bind(roomId).first();
+  if (recording) {
+    return c.json({ error: { code: "RECORDING_IN_PROGRESS", message: "تا پایان ضبط نمی‌توان شرکت‌کنندهٔ تازه‌ای وارد جلسه کرد." } }, 409);
   }
   const count = await db.prepare(
     "SELECT COUNT(*) AS count FROM club_participants WHERE room_id=? AND left_at IS NULL AND removed_at IS NULL"
@@ -256,6 +354,7 @@ clubRoutes.delete("/:roomId/participants/:userId", async (c) => {
   if (!removed.meta.changes) return c.json({ error: { code: "PARTICIPANT_NOT_FOUND" } }, 404);
   await db.prepare("DELETE FROM club_signals WHERE room_id=? AND (from_user_id=? OR to_user_id=?)")
     .bind(roomId, userId, userId).run();
+  await cancelPendingRecordingConsent(db, roomId, userId);
   return c.json({ data: { userId, removed: true } });
 });
 
@@ -313,6 +412,85 @@ clubRoutes.post("/:roomId/signals", async (c) => {
   return c.json({ data: { id: Number(inserted.meta.last_row_id) } }, 201);
 });
 
+clubRoutes.get("/:roomId/chat", async (c) => {
+  const roomId = c.req.param("roomId");
+  const participant = await participantById(c.env.DB, roomId, c.get("user").id);
+  if (!participant || participant.left_at || participant.removed_at) {
+    return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 403);
+  }
+  const after = Number(c.req.query("after") ?? "0");
+  if (!Number.isSafeInteger(after) || after < 0) {
+    return c.json({ error: { code: "VALIDATION_ERROR" } }, 400);
+  }
+  const messages = await c.env.DB.prepare(
+    "SELECT m.id,m.room_id,m.user_id,u.display_name sender_name,m.body,m.created_at FROM club_chat_messages m JOIN users u ON u.id=m.user_id WHERE m.room_id=? AND m.id>? ORDER BY m.id LIMIT 100"
+  ).bind(roomId, after).all();
+  return c.json({ data: { messages: messages.results } });
+});
+
+clubRoutes.post("/:roomId/chat", async (c) => {
+  const roomId = c.req.param("roomId");
+  const userId = c.get("user").id;
+  const participant = await participantById(c.env.DB, roomId, userId);
+  if (!participant || participant.left_at || participant.removed_at) {
+    return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 403);
+  }
+  const parsed = z.object({ body: z.string().trim().min(1).max(1200) }).strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: { code: "VALIDATION_ERROR" } }, 400);
+  const inserted = await c.env.DB.prepare(
+    "INSERT INTO club_chat_messages(room_id,user_id,body) VALUES(?,?,?)"
+  ).bind(roomId, userId, parsed.data.body).run();
+  return c.json({
+    data: {
+      id: Number(inserted.meta.last_row_id),
+      room_id: roomId,
+      user_id: userId,
+      sender_name: participant.display_name,
+      body: parsed.data.body,
+      created_at: new Date().toISOString()
+    }
+  }, 201);
+});
+
+clubRoutes.get("/:roomId/reactions", async (c) => {
+  const roomId = c.req.param("roomId");
+  const participant = await participantById(c.env.DB, roomId, c.get("user").id);
+  if (!participant || participant.left_at || participant.removed_at) {
+    return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 403);
+  }
+  const after = Number(c.req.query("after") ?? "0");
+  if (!Number.isSafeInteger(after) || after < 0) {
+    return c.json({ error: { code: "VALIDATION_ERROR" } }, 400);
+  }
+  await c.env.DB.prepare(
+    "DELETE FROM club_reactions WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 seconds')"
+  ).run();
+  const reactions = await c.env.DB.prepare(
+    "SELECT r.id,r.user_id,u.display_name,r.emoji,r.created_at FROM club_reactions r JOIN users u ON u.id=r.user_id WHERE r.room_id=? AND r.id>? ORDER BY r.id LIMIT 100"
+  ).bind(roomId, after).all();
+  return c.json({ data: { reactions: reactions.results } });
+});
+
+clubRoutes.post("/:roomId/reactions", async (c) => {
+  const roomId = c.req.param("roomId");
+  const userId = c.get("user").id;
+  const participant = await participantById(c.env.DB, roomId, userId);
+  if (!participant || participant.left_at || participant.removed_at) {
+    return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 403);
+  }
+  const parsed = z.object({ emoji: z.enum(["👏", "❤️", "😂", "🎉", "👍"]) }).strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: { code: "VALIDATION_ERROR" } }, 400);
+  await c.env.DB.prepare(
+    "DELETE FROM club_reactions WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 seconds')"
+  ).run();
+  const inserted = await c.env.DB.prepare(
+    "INSERT INTO club_reactions(room_id,user_id,emoji) VALUES(?,?,?)"
+  ).bind(roomId, userId, parsed.data.emoji).run();
+  return c.json({ data: { id: Number(inserted.meta.last_row_id) } }, 201);
+});
+
 clubRoutes.get("/:roomId/signals", async (c) => {
   const db = c.env.DB;
   const roomId = c.req.param("roomId");
@@ -347,6 +525,116 @@ clubRoutes.get("/:roomId/signals", async (c) => {
   });
 });
 
+clubRoutes.post("/:roomId/recordings", async (c) => {
+  const db = c.env.DB;
+  const roomId = c.req.param("roomId");
+  const userId = c.get("user").id;
+  const room = await roomById(db, roomId);
+  if (!room || room.host_user_id !== userId) {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  if (room.status !== "live") return c.json({ error: { code: "CLUB_ENDED" } }, 409);
+  const existing = await db.prepare(
+    "SELECT id FROM club_recording_sessions WHERE room_id=? AND status IN ('pending','recording')"
+  ).bind(roomId).first();
+  if (existing) return c.json({ error: { code: "RECORDING_ALREADY_ACTIVE" } }, 409);
+
+  const participants = await activeParticipants(db, roomId);
+  const sessionId = randomId();
+  const otherParticipants = participants.filter((participant) => participant.user_id !== userId);
+  const status = otherParticipants.length ? "pending" : "recording";
+  const statements = [
+    db.prepare(
+      "INSERT INTO club_recording_sessions(id,room_id,started_by,status,started_at) VALUES(?,?,?,?,CASE WHEN ?='recording' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END)"
+    ).bind(sessionId, roomId, userId, status, status),
+    ...participants.map((participant) => db.prepare(
+      "INSERT INTO club_recording_consents(session_id,user_id,status,responded_at) VALUES(?,?,?,CASE WHEN ?='accepted' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END)"
+    ).bind(
+      sessionId,
+      participant.user_id,
+      participant.user_id === userId ? "accepted" : "pending",
+      participant.user_id === userId ? "accepted" : "pending"
+    ))
+  ];
+  await db.batch(statements);
+  return c.json({ data: { id: sessionId, roomId, startedBy: userId, status } }, 201);
+});
+
+clubRoutes.get("/:roomId/recordings", async (c) => {
+  const roomId = c.req.param("roomId");
+  const participant = await participantById(c.env.DB, roomId, c.get("user").id);
+  if (!participant || participant.left_at || participant.removed_at) {
+    return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 403);
+  }
+  const session = await c.env.DB.prepare(
+    "SELECT id,room_id,started_by,status,created_at,started_at,ended_at FROM club_recording_sessions WHERE room_id=? ORDER BY created_at DESC LIMIT 1"
+  ).bind(roomId).first<{
+    id: string;
+    room_id: string;
+    started_by: string;
+    status: "pending" | "recording" | "declined" | "ended" | "cancelled";
+    created_at: string;
+    started_at: string | null;
+    ended_at: string | null;
+  }>();
+  if (!session) return c.json({ data: { session: null, consents: [] } });
+  const consents = await c.env.DB.prepare(
+    "SELECT c.user_id,u.display_name,c.status,c.responded_at FROM club_recording_consents c JOIN users u ON u.id=c.user_id WHERE c.session_id=? ORDER BY u.display_name"
+  ).bind(session.id).all();
+  return c.json({ data: { session, consents: consents.results } });
+});
+
+clubRoutes.post("/:roomId/recordings/:sessionId/consent", async (c) => {
+  const roomId = c.req.param("roomId");
+  const sessionId = c.req.param("sessionId");
+  const userId = c.get("user").id;
+  const session = await c.env.DB.prepare(
+    "SELECT id,status FROM club_recording_sessions WHERE id=? AND room_id=?"
+  ).bind(sessionId, roomId).first<{ id: string; status: string }>();
+  if (!session || session.status !== "pending") {
+    return c.json({ error: { code: "RECORDING_REQUEST_NOT_PENDING" } }, 409);
+  }
+  const parsed = z.object({ accepted: z.boolean() }).strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: { code: "VALIDATION_ERROR" } }, 400);
+  const consent = await c.env.DB.prepare(
+    "UPDATE club_recording_consents SET status=?,responded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE session_id=? AND user_id=? AND status='pending'"
+  ).bind(parsed.data.accepted ? "accepted" : "declined", sessionId, userId).run();
+  if (!consent.meta.changes) return c.json({ error: { code: "CONSENT_NOT_PENDING" } }, 409);
+  if (!parsed.data.accepted) {
+    await c.env.DB.prepare(
+      "UPDATE club_recording_sessions SET status='declined',ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='pending'"
+    ).bind(sessionId).run();
+    return c.json({ data: { status: "declined" } });
+  }
+  const pending = await c.env.DB.prepare(
+    "SELECT COUNT(*) count FROM club_recording_consents WHERE session_id=? AND status='pending'"
+  ).bind(sessionId).first<{ count: number }>();
+  if (pending?.count === 0) {
+    await c.env.DB.prepare(
+      "UPDATE club_recording_sessions SET status='recording',started_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='pending'"
+    ).bind(sessionId).run();
+  }
+  const updated = await c.env.DB.prepare("SELECT status FROM club_recording_sessions WHERE id=?")
+    .bind(sessionId).first<{ status: string }>();
+  return c.json({ data: { status: updated?.status ?? "pending" } });
+});
+
+clubRoutes.post("/:roomId/recordings/:sessionId/end", async (c) => {
+  const db = c.env.DB;
+  const roomId = c.req.param("roomId");
+  const sessionId = c.req.param("sessionId");
+  const room = await roomById(db, roomId);
+  if (!room || room.host_user_id !== c.get("user").id) {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  const ended = await db.prepare(
+    "UPDATE club_recording_sessions SET status=CASE WHEN status='pending' THEN 'cancelled' ELSE 'ended' END,ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND room_id=? AND status IN ('pending','recording')"
+  ).bind(sessionId, roomId).run();
+  if (!ended.meta.changes) return c.json({ error: { code: "RECORDING_NOT_ACTIVE" } }, 409);
+  return c.json({ data: { ended: true } });
+});
+
 clubRoutes.post("/:roomId/leave", async (c) => {
   const db = c.env.DB;
   const roomId = c.req.param("roomId");
@@ -354,6 +642,7 @@ clubRoutes.post("/:roomId/leave", async (c) => {
   const room = await roomById(db, roomId);
   if (!room) return c.json({ error: { code: "CLUB_NOT_FOUND" } }, 404);
   if (room.host_user_id === userId) {
+    await endRoomRecordings(db, roomId);
     await db.prepare(
       "UPDATE club_rooms SET status='ended',ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=?"
     ).bind(roomId).run();
@@ -369,6 +658,7 @@ clubRoutes.post("/:roomId/leave", async (c) => {
   if (!left.meta.changes) return c.json({ error: { code: "NOT_A_PARTICIPANT" } }, 404);
   await db.prepare("DELETE FROM club_signals WHERE room_id=? AND (from_user_id=? OR to_user_id=?)")
     .bind(roomId, userId, userId).run();
+  await cancelPendingRecordingConsent(db, roomId, userId);
   return c.json({ data: { left: true } });
 });
 
@@ -385,6 +675,7 @@ clubRoutes.post("/:roomId/end", async (c) => {
   await db.prepare(
     "UPDATE club_participants SET can_speak=0,speaking_requested=0,left_at=COALESCE(left_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE room_id=?"
   ).bind(roomId).run();
+  await endRoomRecordings(db, roomId);
   await db.prepare("DELETE FROM club_signals WHERE room_id=?").bind(roomId).run();
   return c.json({ data: { ended: true } });
 });

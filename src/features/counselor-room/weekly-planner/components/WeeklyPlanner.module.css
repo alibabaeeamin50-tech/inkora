@@ -733,6 +733,30 @@
   inset-inline-end: 8px;
 }
 
+.studyTimeBadge {
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 48px);
+  overflow: hidden;
+  padding: 4px 6px;
+  color: #26724c;
+  background: color-mix(in srgb, #8ee1b5 26%, var(--surface));
+  border: 1px solid color-mix(in srgb, #58bb86 25%, transparent);
+  border-radius: 8px;
+  font-size: 8px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studyTimeBadge svg {
+  flex: 0 0 auto;
+}
+
 .taskToggle {
   position: absolute;
   inset-block-start: 8px;

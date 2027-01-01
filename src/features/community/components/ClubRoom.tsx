@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AudioLines,
+  CheckCheck,
+  CircleStop,
   Check,
   Copy,
+  Download,
   DoorOpen,
   Headphones,
+  ImagePlus,
   Link2,
   Mic,
   MicOff,
   Radio,
+  Send,
+  Smile,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserMinus,
   UsersRound,
   Volume2,
@@ -23,27 +30,49 @@ import {
   apiClubHeartbeat,
   apiCreateClub,
   apiCreateClubInvite,
+  apiEndClubRecording,
   apiEndClub,
+  apiGetClubImage,
+  apiGetClubRecording,
   apiGetClub,
   apiJoinClub,
   apiLeaveClub,
+  apiListClubChat,
+  apiListClubHistory,
+  apiListClubReactions,
   apiListClubSignals,
   apiListLiveClubs,
   apiRemoveClubParticipant,
   apiRequestClubToSpeak,
   apiRevokeClubInvite,
   apiSendClubSignal,
+  apiSendClubChat,
+  apiSendClubReaction,
+  apiStartClubRecording,
   apiSetClubSpeaker,
+  apiRespondClubRecordingConsent,
+  apiUploadClubImage,
+  type ApiClubChatMessage,
   type ApiClubParticipant,
+  type ApiClubReaction,
+  type ApiClubRecordingConsent,
+  type ApiClubRecordingSession,
   type ApiClubRoom,
   type ApiClubSignal
 } from "../../../services/api/inkoraApi";
+import {
+  deleteClubRecording,
+  listClubRecordings,
+  saveClubRecording
+} from "../services/clubRecordingStorage";
+import type { ClubRecordingRecord } from "../../storage/models/storage.types";
 import styles from "./ClubRoom.module.css";
 
 interface ClubRoomProps {
   profile: CommunityProfileRecord;
   initialRoomId: string | null;
   initialInviteToken: string | null;
+  onSessionActiveChange?: (active: boolean) => void;
 }
 
 interface PeerConnectionEntry {
@@ -51,9 +80,42 @@ interface PeerConnectionEntry {
   audioTransceiver: RTCRtpTransceiver;
   permissionSignature: string;
   pendingCandidates: RTCIceCandidateInit[];
-  needsNegotiation: boolean;
-  makingOffer: boolean;
-  ignoreOffer: boolean;
+}
+
+const CHAT_EMOJIS = [
+  { emoji: "😀", label: "شاد", motion: "bounce" },
+  { emoji: "😂", label: "خنده", motion: "shake" },
+  { emoji: "🥰", label: "علاقه", motion: "pulse" },
+  { emoji: "😍", label: "عاشقانه", motion: "pulse" },
+  { emoji: "😎", label: "باحال", motion: "float" },
+  { emoji: "🤔", label: "فکر", motion: "tilt" },
+  { emoji: "🤩", label: "هیجان", motion: "sparkle" },
+  { emoji: "🥳", label: "جشن", motion: "bounce" },
+  { emoji: "😴", label: "خواب", motion: "float" },
+  { emoji: "😭", label: "گریه", motion: "shake" },
+  { emoji: "😅", label: "خنده عصبی", motion: "shake" },
+  { emoji: "🤯", label: "شگفتی", motion: "pop" },
+  { emoji: "👏", label: "دست زدن", motion: "clap" },
+  { emoji: "👍", label: "تأیید", motion: "bounce" },
+  { emoji: "👎", label: "مخالفت", motion: "tilt" },
+  { emoji: "❤️", label: "قلب", motion: "pulse" },
+  { emoji: "🔥", label: "آتش", motion: "flicker" },
+  { emoji: "✨", label: "درخشش", motion: "sparkle" },
+  { emoji: "🎉", label: "جشن", motion: "pop" },
+  { emoji: "🙏", label: "سپاس", motion: "float" }
+] as const;
+
+const LIVE_REACTIONS = ["👏", "❤️", "😂", "🎉", "👍"] as const;
+
+interface LocalRecorder {
+  recorder: MediaRecorder;
+  chunks: Blob[];
+  roomId: string;
+  sessionId: string;
+  speakerId: string;
+  speakerName: string;
+  roomTitle: string;
+  startedAt: number;
 }
 
 function signalDescription(
@@ -81,13 +143,10 @@ async function applySignal(
   signal: ApiClubSignal,
   entry: PeerConnectionEntry,
   canSend: boolean,
-  remoteCanSend: boolean,
-  localTrack: MediaStreamTrack | null,
-  polite: boolean
+  localTrack: MediaStreamTrack | null
 ): Promise<void> {
   const connection = entry.connection;
   if (signal.type === "candidate") {
-    if (entry.ignoreOffer) return;
     const candidate = signalCandidate(signal.payload);
     if (!candidate) throw new Error("پیام اتصال صوتی نامعتبر دریافت شد.");
     if (connection.remoteDescription) {
@@ -101,16 +160,6 @@ async function applySignal(
   const description = signalDescription(signal.payload, signal.type);
   if (!description) throw new Error("توضیحات اتصال صوتی نامعتبر دریافت شد.");
   if (signal.type === "offer") {
-    const offerCollision = entry.makingOffer || connection.signalingState !== "stable";
-    entry.ignoreOffer = !polite && offerCollision;
-    if (entry.ignoreOffer) return;
-    if (offerCollision) {
-      await connection.setLocalDescription({ type: "rollback" });
-    }
-    entry.needsNegotiation = false;
-    entry.audioTransceiver.direction = canSend
-      ? remoteCanSend ? "sendrecv" : "sendonly"
-      : remoteCanSend ? "recvonly" : "inactive";
     await entry.audioTransceiver.sender.replaceTrack(canSend ? localTrack : null);
     await connection.setRemoteDescription(description);
     for (const candidate of entry.pendingCandidates.splice(0)) {
@@ -129,7 +178,6 @@ async function applySignal(
   }
   if (connection.signalingState === "have-local-offer") {
     await connection.setRemoteDescription(description);
-    entry.ignoreOffer = false;
     for (const candidate of entry.pendingCandidates.splice(0)) {
       await connection.addIceCandidate(candidate);
     }
@@ -147,17 +195,15 @@ function makeInviteUrl(roomId: string, token: string): string {
   return url.toString();
 }
 
-function shouldOfferClubAudio(isInitiator: boolean, localCanSpeak: boolean): boolean {
-  return isInitiator || localCanSpeak;
-}
-
 export function ClubRoom({
   profile,
   initialRoomId,
-  initialInviteToken
+  initialInviteToken,
+  onSessionActiveChange
 }: ClubRoomProps) {
   const apiConfigured = isApiConfigured();
   const [rooms, setRooms] = useState<ApiClubRoom[]>([]);
+  const [historyRooms, setHistoryRooms] = useState<ApiClubRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(initialRoomId);
   const [room, setRoom] = useState<ApiClubRoom | null>(null);
   const [participants, setParticipants] = useState<ApiClubParticipant[]>([]);
@@ -165,13 +211,23 @@ export function ClubRoom({
   const [joined, setJoined] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const [chatMessages, setChatMessages] = useState<ApiClubChatMessage[]>([]);
+  const [chatDraft, setChatDraft] = useState("");
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [liveReactions, setLiveReactions] = useState<ApiClubReaction[]>([]);
+  const [recordingSession, setRecordingSession] = useState<ApiClubRecordingSession | null>(null);
+  const [recordingConsents, setRecordingConsents] = useState<ApiClubRecordingConsent[]>([]);
+  const [savedRecordings, setSavedRecordings] = useState<ClubRecordingRecord[]>([]);
+  const [roomImageUrls, setRoomImageUrls] = useState<Record<string, string>>({});
   const [audioPlaybackEnabled, setAudioPlaybackEnabled] = useState(false);
   const [audioConnectionIssue, setAudioConnectionIssue] = useState(false);
+  const [audioProtocolIssue, setAudioProtocolIssue] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [loadingRooms, setLoadingRooms] = useState(apiConfigured);
   const [error, setError] = useState<string | null>(
     apiConfigured ? null : "برای استفاده از کلاب، اتصال Backend باید تنظیم شده باشد."
@@ -180,12 +236,14 @@ export function ClubRoom({
   const audioElements = useRef(new Map<string, HTMLAudioElement>());
   const localStream = useRef<MediaStream | null>(null);
   const signalCursor = useRef(0);
+  const chatCursor = useRef(0);
+  const reactionCursor = useRef(0);
+  const localRecorders = useRef(new Map<string, LocalRecorder>());
   const selectedRoomRef = useRef<string | null>(initialRoomId);
   const joinedRef = useRef(false);
   const busyRef = useRef(false);
   const initialJoinAttempted = useRef(false);
   const selfRef = useRef<ApiClubParticipant | null>(null);
-  const participantsRef = useRef<ApiClubParticipant[]>([]);
   const microphoneEnabledRef = useRef(false);
   const audioPlaybackEnabledRef = useRef(false);
 
@@ -196,23 +254,97 @@ export function ClubRoom({
     peerConnections.current.clear();
   }, []);
 
+  const stopLocalRecorders = useCallback(() => {
+    for (const entry of localRecorders.current.values()) {
+      if (entry.recorder.state !== "inactive") entry.recorder.stop();
+    }
+  }, []);
+
+  const startLocalRecorder = useCallback((
+    speakerId: string,
+    speakerName: string,
+    stream: MediaStream,
+    sessionId: string
+  ) => {
+    if (!selectedRoomId || localRecorders.current.has(speakerId)) return;
+    if (typeof MediaRecorder === "undefined") {
+      setError("ضبط صدا در این مرورگر پشتیبانی نمی‌شود.");
+      return;
+    }
+    const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
+      .find((candidate) => MediaRecorder.isTypeSupported(candidate));
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch (recorderError) {
+      console.error("Creating a local club recorder failed:", recorderError);
+      setError(errorMessage(recorderError, "ساخت ضبط‌کنندهٔ صدا ناموفق بود."));
+      return;
+    }
+    const entry: LocalRecorder = {
+      recorder,
+      chunks: [],
+      roomId: selectedRoomId,
+      sessionId,
+      speakerId,
+      speakerName,
+      roomTitle: room?.title ?? "جلسهٔ کلاب",
+      startedAt: Date.now()
+    };
+    localRecorders.current.set(speakerId, entry);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) entry.chunks.push(event.data);
+    };
+    recorder.onerror = (event) => {
+      console.error("Recording a club speaker failed:", event);
+      setError("ضبط صدای یکی از شرکت‌کنندگان با خطا مواجه شد.");
+    };
+    recorder.onstop = () => {
+      localRecorders.current.delete(speakerId);
+      const blob = new Blob(entry.chunks, { type: recorder.mimeType || "audio/webm" });
+      if (!blob.size) return;
+      void saveClubRecording({
+        roomId: entry.roomId,
+        sessionId: entry.sessionId,
+        speakerId: entry.speakerId,
+        speakerName: entry.speakerName,
+        roomTitle: entry.roomTitle,
+        mimeType: blob.type,
+        blob,
+        durationMs: Date.now() - entry.startedAt
+      }).then(async () => {
+        setSavedRecordings(await listClubRecordings(entry.roomId));
+      }).catch((saveError: unknown) => {
+        console.error("Saving a club recording to this device failed:", saveError);
+        setError(errorMessage(saveError, "ذخیرهٔ ضبط در حافظهٔ دستگاه ناموفق بود."));
+      });
+    };
+    recorder.start(1000);
+  }, [room?.title, selectedRoomId]);
+
   const stopAudio = useCallback(() => {
+    stopLocalRecorders();
     clearPeerConnections();
     setRemoteStreams({});
     audioPlaybackEnabledRef.current = false;
     setAudioPlaybackEnabled(false);
     setAudioConnectionIssue(false);
+    setAudioProtocolIssue(false);
     localStream.current?.getTracks().forEach((track) => track.stop());
     localStream.current = null;
     microphoneEnabledRef.current = false;
     setMicrophoneEnabled(false);
-  }, [clearPeerConnections]);
+  }, [clearPeerConnections, stopLocalRecorders]);
 
   const refreshRooms = useCallback(async () => {
     if (!apiConfigured) return;
     try {
-      const response = await apiListLiveClubs();
-      setRooms(response.data);
+      const [liveResponse, historyResponse] = await Promise.all([
+        apiListLiveClubs(),
+        apiListClubHistory()
+      ]);
+      setRooms(liveResponse.data);
+      setHistoryRooms(historyResponse.data);
       setError(null);
     } catch (requestError) {
       console.error("Loading live clubs failed:", requestError);
@@ -222,9 +354,64 @@ export function ClubRoom({
     }
   }, [apiConfigured]);
 
+  const clubImageKey = [...rooms, ...historyRooms]
+    .filter((club) => club.cover_image_type)
+    .map((club) => `${club.id}:${club.cover_image_type}`)
+    .join("|");
+
+  useEffect(() => {
+    let active = true;
+    const imageRoomIds = Array.from(new Set(clubImageKey.split("|")
+      .filter(Boolean)
+      .map((item) => item.split(":")[0])));
+    const createdUrls: string[] = [];
+    void Promise.all(imageRoomIds.map(async (roomId) => {
+      try {
+        const response = await apiGetClubImage(roomId);
+        const url = URL.createObjectURL(response.blob);
+        createdUrls.push(url);
+        return [roomId, url] as const;
+      } catch (imageError) {
+        console.error("Loading a club cover image failed:", imageError);
+        return null;
+      }
+    })).then((images) => {
+      if (active) setRoomImageUrls(Object.fromEntries(images.filter(
+        (image): image is readonly [string, string] => image !== null
+      )));
+      else createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    });
+    return () => {
+      active = false;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [clubImageKey]);
+
+  useEffect(() => {
+    chatCursor.current = 0;
+    reactionCursor.current = 0;
+    setChatMessages([]);
+    setLiveReactions([]);
+    setRecordingSession(null);
+    setRecordingConsents([]);
+    if (!selectedRoomId) {
+      setSavedRecordings([]);
+      return;
+    }
+    let active = true;
+    void listClubRecordings(selectedRoomId).then((items) => {
+      if (active) setSavedRecordings(items);
+    }).catch((storageError: unknown) => {
+      console.error("Loading local club recordings failed:", storageError);
+      if (active) setError(errorMessage(storageError, "خواندن ضبط‌های ذخیره‌شده ناموفق بود."));
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedRoomId]);
+
   const loadClub = useCallback(async (roomId: string) => {
     const response = await apiGetClub(roomId);
-    participantsRef.current = response.data.participants;
     selfRef.current = response.data.self;
     if (response.data.self?.can_speak !== 1 && localStream.current) {
       localStream.current.getTracks().forEach((track) => track.stop());
@@ -334,13 +521,28 @@ export function ClubRoom({
         for (const signal of response.data.signals) {
           const entry = peerConnections.current.get(signal.fromUserId);
           if (!entry) break;
+          if (entry.connection.signalingState === "closed") {
+            signalCursor.current = signal.id;
+            continue;
+          }
           const canSend = selfRef.current?.can_speak === 1 && microphoneEnabledRef.current;
-          const remoteCanSend = participantsRef.current.some(
-            (participant) => participant.user_id === signal.fromUserId && participant.can_speak === 1
-          );
           const localTrack = localStream.current?.getAudioTracks()[0] ?? null;
-          const polite = profile.id.localeCompare(signal.fromUserId) > 0;
-          await applySignal(roomId, signal, entry, canSend, remoteCanSend, localTrack, polite);
+          try {
+            await applySignal(roomId, signal, entry, canSend, localTrack);
+          } catch (signalError) {
+            console.error("Processing a club audio signal failed:", signalError);
+            signalCursor.current = signal.id;
+            const isMLineMismatch = signal.type === "offer" &&
+              errorMessage(signalError, "").toLowerCase().includes("order of m-lines");
+            if (isMLineMismatch) {
+              entry.connection.close();
+              setAudioProtocolIssue(true);
+              setError("ترتیب کانال‌های صوتی ناسازگار است؛ هر دو نفر از جلسه خارج شوید و دوباره بپیوندید.");
+              continue;
+            }
+            setError(errorMessage(signalError, "اتصال صوتی این شرکت‌کننده برقرار نشد."));
+            continue;
+          }
           signalCursor.current = signal.id;
         }
       } catch (requestError) {
@@ -358,7 +560,91 @@ export function ClubRoom({
       active = false;
       window.clearInterval(interval);
     };
-  }, [loadClub, profile.id, selectedRoomId, joined, stopAudio]);
+  }, [loadClub, selectedRoomId, joined, stopAudio]);
+
+  useEffect(() => {
+    if (!joined || !selectedRoomId) return;
+    let active = true;
+    let loading = false;
+    const roomId = selectedRoomId;
+    const refreshRoomFeatures = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const [chatResponse, reactionResponse, recordingResponse] = await Promise.all([
+          apiListClubChat(roomId, chatCursor.current),
+          apiListClubReactions(roomId, reactionCursor.current),
+          apiGetClubRecording(roomId)
+        ]);
+        if (!active) return;
+        if (chatResponse.data.messages.length) {
+          const messages = chatResponse.data.messages;
+          chatCursor.current = Math.max(chatCursor.current, messages[messages.length - 1].id);
+          setChatMessages((current) => [...current, ...messages]);
+        }
+        if (reactionResponse.data.reactions.length) {
+          const incoming = reactionResponse.data.reactions;
+          reactionCursor.current = Math.max(reactionCursor.current, incoming[incoming.length - 1].id);
+          setLiveReactions((current) => [...current, ...incoming].filter((reaction) =>
+            Date.now() - Date.parse(reaction.created_at) < 10_000
+          ).slice(-30));
+        }
+        setRecordingSession(recordingResponse.data.session);
+        setRecordingConsents(recordingResponse.data.consents);
+      } catch (requestError) {
+        if (!active) return;
+        console.error("Refreshing club chat, reactions, or recording state failed:", requestError);
+        setError(errorMessage(requestError, "به‌روزرسانی گفت‌وگوی کلاب ناموفق بود."));
+      } finally {
+        loading = false;
+      }
+    };
+    void refreshRoomFeatures();
+    const interval = window.setInterval(() => void refreshRoomFeatures(), 2_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [joined, selectedRoomId]);
+
+  useEffect(() => {
+    if (
+      !joined ||
+      !selectedRoomId ||
+      recordingSession?.status !== "recording" ||
+      recordingSession.started_by !== profile.id
+    ) {
+      stopLocalRecorders();
+      return;
+    }
+    const activeSpeakerIds = new Set([
+      ...(localStream.current ? [profile.id] : []),
+      ...Object.keys(remoteStreams)
+    ]);
+    for (const [speakerId, entry] of localRecorders.current) {
+      if (entry.sessionId !== recordingSession.id || !activeSpeakerIds.has(speakerId)) {
+        if (entry.recorder.state !== "inactive") entry.recorder.stop();
+      }
+    }
+    if (localStream.current) {
+      startLocalRecorder(profile.id, profile.name, localStream.current, recordingSession.id);
+    }
+    for (const [speakerId, stream] of Object.entries(remoteStreams)) {
+      const speaker = participants.find((item) => item.user_id === speakerId);
+      if (speaker) startLocalRecorder(speakerId, speaker.display_name, stream, recordingSession.id);
+    }
+  }, [
+    joined,
+    microphoneEnabled,
+    participants,
+    profile.id,
+    profile.name,
+    recordingSession,
+    remoteStreams,
+    selectedRoomId,
+    startLocalRecorder,
+    stopLocalRecorders
+  ]);
 
   useEffect(() => {
     if (!joined || !selectedRoomId || room?.status !== "live" || !self) return;
@@ -384,24 +670,13 @@ export function ClubRoom({
       if (peerId === profile.id) continue;
       let entry = peerConnections.current.get(peerId);
       const isInitiator = profile.id.localeCompare(peerId) < 0;
-      const shouldOffer = shouldOfferClubAudio(isInitiator, localCanSpeak);
-      const remoteCanSpeak = participant.can_speak === 1;
-      const direction = localCanSpeak
-        ? remoteCanSpeak ? "sendrecv" : "sendonly"
-        : remoteCanSpeak ? "recvonly" : "inactive";
 
       const sendOffer = async (target: string, peer: PeerConnectionEntry) => {
         if (peer.connection.signalingState !== "stable") {
-          peer.needsNegotiation = true;
           return;
         }
-        peer.makingOffer = true;
         try {
           const offer = await peer.connection.createOffer();
-          if (peer.connection.signalingState !== "stable") {
-            peer.needsNegotiation = true;
-            return;
-          }
           await peer.connection.setLocalDescription(offer);
           const localDescription = peer.connection.localDescription;
           if (localDescription?.sdp) {
@@ -413,26 +688,23 @@ export function ClubRoom({
         } catch (requestError) {
           console.error("Creating a club audio offer failed:", requestError);
           setError(errorMessage(requestError, "برقراری صدای کلاب ناموفق بود."));
-        } finally {
-          peer.makingOffer = false;
         }
       };
 
+      let isNewConnection = false;
       if (!entry) {
+        isNewConnection = true;
         const connection = new RTCPeerConnection({
           iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
         });
         const audioTransceiver = connection.addTransceiver("audio", {
-          direction
+          direction: "sendrecv"
         });
         entry = {
           connection,
           audioTransceiver,
           permissionSignature: "",
-          pendingCandidates: [],
-          needsNegotiation: false,
-          makingOffer: false,
-          ignoreOffer: false
+          pendingCandidates: []
         };
         peerConnections.current.set(peerId, entry);
         connection.onicecandidate = (event) => {
@@ -454,22 +726,16 @@ export function ClubRoom({
         connection.oniceconnectionstatechange = () => {
           const state = connection.iceConnectionState;
           setAudioConnectionIssue(state === "failed" || state === "disconnected");
-        };
-        connection.onsignalingstatechange = () => {
-          if (connection.signalingState === "stable" && entry?.needsNegotiation && shouldOffer) {
-            entry.needsNegotiation = false;
-            void sendOffer(peerId, entry);
-          }
+          if (state === "connected" || state === "completed") setAudioProtocolIssue(false);
         };
       }
 
-      const signature = `${localCanSpeak ? 1 : 0}:${participant.can_speak}`;
+      const signature = localCanSpeak ? "1" : "0";
       if (entry.permissionSignature === signature) continue;
       entry.permissionSignature = signature;
-      entry.audioTransceiver.direction = direction;
       const track = localCanSpeak ? localStream.current?.getAudioTracks()[0] ?? null : null;
       void entry.audioTransceiver.sender.replaceTrack(track).then(() => {
-        if (shouldOffer) void sendOffer(peerId, entry);
+        if (isNewConnection && isInitiator) void sendOffer(peerId, entry);
       }).catch((requestError: unknown) => {
         console.error("Updating the club microphone track failed:", requestError);
         setError(errorMessage(requestError, "به‌روزرسانی میکروفون ناموفق بود."));
@@ -523,7 +789,6 @@ export function ClubRoom({
       setRoom(createdRoom);
       setParticipants(members);
       const hostParticipant = members.find((participant) => participant.user_id === profile.id) ?? null;
-      participantsRef.current = members;
       selfRef.current = hostParticipant;
       setSelf(hostParticipant);
       setSelectedRoomId(createdRoom.id);
@@ -542,6 +807,123 @@ export function ClubRoom({
     } finally {
       busyRef.current = false;
       setBusy(false);
+    }
+  };
+
+  const sendChatMessage = async (body: string) => {
+    if (!selectedRoomId || !body.trim()) return;
+    try {
+      const response = await apiSendClubChat(selectedRoomId, body.trim());
+      chatCursor.current = Math.max(chatCursor.current, response.data.id);
+      setChatMessages((current) => [...current, response.data]);
+      setChatDraft("");
+      setEmojiPickerOpen(false);
+    } catch (requestError) {
+      console.error("Sending a club chat message failed:", requestError);
+      setError(errorMessage(requestError, "ارسال پیام کلاب ناموفق بود."));
+    }
+  };
+
+  const sendLiveReaction = async (emoji: typeof LIVE_REACTIONS[number]) => {
+    if (!selectedRoomId) return;
+    try {
+      const response = await apiSendClubReaction(selectedRoomId, emoji);
+      reactionCursor.current = Math.max(reactionCursor.current, response.data.id);
+      setLiveReactions((current) => [...current, {
+        id: response.data.id,
+        user_id: profile.id,
+        display_name: profile.name,
+        emoji,
+        created_at: new Date().toISOString()
+      }].slice(-30));
+    } catch (requestError) {
+      console.error("Sending a club reaction failed:", requestError);
+      setError(errorMessage(requestError, "ارسال واکنش ناموفق بود."));
+    }
+  };
+
+  const uploadRoomImage = async (file: File | undefined) => {
+    if (!selectedRoomId || !file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError("تصویر باید JPEG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");
+      return;
+    }
+    setUploadingImage(true);
+    try {
+      await apiUploadClubImage(selectedRoomId, file);
+      await Promise.all([loadClub(selectedRoomId), refreshRooms()]);
+      setError(null);
+    } catch (requestError) {
+      console.error("Uploading a club cover failed:", requestError);
+      setError(errorMessage(requestError, "بارگذاری تصویر کلاب ناموفق بود."));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const requestRecording = async () => {
+    if (!selectedRoomId) return;
+    try {
+      await apiStartClubRecording(selectedRoomId);
+      const response = await apiGetClubRecording(selectedRoomId);
+      setRecordingSession(response.data.session);
+      setRecordingConsents(response.data.consents);
+      setError(null);
+    } catch (requestError) {
+      console.error("Requesting a club recording failed:", requestError);
+      setError(errorMessage(requestError, "درخواست ضبط جلسه ناموفق بود."));
+    }
+  };
+
+  const respondToRecording = async (accepted: boolean) => {
+    if (!selectedRoomId || !recordingSession) return;
+    try {
+      await apiRespondClubRecordingConsent(selectedRoomId, recordingSession.id, accepted);
+      const response = await apiGetClubRecording(selectedRoomId);
+      setRecordingSession(response.data.session);
+      setRecordingConsents(response.data.consents);
+      setError(null);
+    } catch (requestError) {
+      console.error("Responding to the club recording consent failed:", requestError);
+      setError(errorMessage(requestError, "ثبت رضایت ضبط ناموفق بود."));
+    }
+  };
+
+  const finishRecording = async () => {
+    if (!selectedRoomId || !recordingSession) return;
+    try {
+      await apiEndClubRecording(selectedRoomId, recordingSession.id);
+      setRecordingSession((current) => current ? {
+        ...current,
+        status: current.status === "pending" ? "cancelled" : "ended",
+        ended_at: new Date().toISOString()
+      } : current);
+      stopLocalRecorders();
+      setError(null);
+    } catch (requestError) {
+      console.error("Ending the club recording failed:", requestError);
+      setError(errorMessage(requestError, "پایان ضبط ناموفق بود."));
+    }
+  };
+
+  const downloadRecording = (recording: ClubRecordingRecord) => {
+    const url = URL.createObjectURL(recording.blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    const extension = recording.mimeType.includes("mp4") ? "mp4" : "webm";
+    const safeName = (value: string) => value.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
+    anchor.download = `${safeName(recording.roomTitle)}-${safeName(recording.speakerName)}-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, "-")}.${extension}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const removeRecording = async (recording: ClubRecordingRecord) => {
+    try {
+      await deleteClubRecording(recording.id);
+      setSavedRecordings(await listClubRecordings(recording.roomId));
+    } catch (storageError) {
+      console.error("Deleting a local club recording failed:", storageError);
+      setError(errorMessage(storageError, "حذف ضبط از حافظهٔ دستگاه ناموفق بود."));
     }
   };
 
@@ -698,7 +1080,6 @@ export function ClubRoom({
     setRoom(null);
     setParticipants([]);
     setSelf(null);
-    participantsRef.current = [];
     selfRef.current = null;
     setInviteToken(null);
     setShareUrl("");
@@ -706,6 +1087,10 @@ export function ClubRoom({
   };
 
   const isHost = room?.host_user_id === profile.id;
+
+  useEffect(() => {
+    onSessionActiveChange?.(Boolean(joined && room?.status === "live"));
+  }, [joined, onSessionActiveChange, room?.status]);
 
   return (
     <main className={styles.root} dir="rtl">
@@ -725,6 +1110,9 @@ export function ClubRoom({
 
       {selectedRoomId ? (
         <section className={styles.roomPanel} aria-labelledby="club-room-title">
+          <div className={styles.ambientBackdrop} aria-hidden="true">
+            <i /><i /><i />
+          </div>
           <div className={styles.roomToolbar}>
             <button type="button" className={styles.backButton} onClick={() => void backToList()}>
               <DoorOpen size={16} /> بازگشت به کلاب‌ها
@@ -742,6 +1130,9 @@ export function ClubRoom({
           ) : (
             <>
               <div className={styles.roomHeading}>
+                {roomImageUrls[room.id] && (
+                  <img className={styles.roomCover} src={roomImageUrls[room.id]} alt={`تصویر ${room.title}`} />
+                )}
                 <span className={room.status === "live" ? styles.liveBadge : styles.endedBadge}>
                   {room.status === "live" ? <><i /> زنده</> : "پایان‌یافته"}
                 </span>
@@ -769,6 +1160,19 @@ export function ClubRoom({
                         {inviteToken && <button type="button" className={styles.revokeButton} onClick={() => void revokeInvite()}><X size={15} /> لغو لینک</button>}
                       </div>
                       {shareUrl && <input aria-label="لینک دعوت" readOnly value={shareUrl} dir="ltr" onFocus={(event) => event.currentTarget.select()} />}
+                      <label className={styles.imageUpload}>
+                        <ImagePlus size={15} />
+                        {uploadingImage ? "در حال بارگذاری تصویر…" : "افزودن تصویر جلسه"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={uploadingImage}
+                          onChange={(event) => {
+                            void uploadRoomImage(event.currentTarget.files?.[0]);
+                            event.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
                     </section>
                   )}
 
@@ -779,11 +1183,15 @@ export function ClubRoom({
                       <Volume2 size={16} />
                       {audioPlaybackEnabled ? "صدای دریافتی فعال است" : "فعال‌کردن صدای دریافتی"}
                     </button>
-                    {audioConnectionIssue && (
+                    {audioProtocolIssue ? (
+                      <span className={styles.audioWarning} role="status">
+                        مذاکرهٔ صوتی قدیمی است؛ هر دو نفر خارج شوید و دوباره وارد کلاب شوید.
+                      </span>
+                    ) : audioConnectionIssue ? (
                       <span className={styles.audioWarning} role="status">
                         اتصال صوتی برقرار نشد؛ شبکه ممکن است به TURN نیاز داشته باشد.
                       </span>
-                    )}
+                    ) : null}
                     {self?.can_speak === 1 ? (
                       <button
                         type="button"
@@ -799,6 +1207,125 @@ export function ClubRoom({
                       </button>
                     ) : null}
                   </div>
+
+                  <section className={styles.reactionBar} aria-label="واکنش‌های لحظه‌ای">
+                    <span>واکنش سریع</span>
+                    {LIVE_REACTIONS.map((emoji) => (
+                      <button key={emoji} type="button" onClick={() => void sendLiveReaction(emoji)} aria-label={`ارسال واکنش ${emoji}`}>
+                        {emoji}
+                      </button>
+                    ))}
+                  </section>
+                  <div className={styles.reactionOverlay} aria-live="polite" aria-label="واکنش‌های شرکت‌کنندگان">
+                    {liveReactions.slice(-12).map((reaction) => (
+                      <span className={styles.floatingReaction} key={reaction.id} title={reaction.display_name}>
+                        {reaction.emoji}
+                      </span>
+                    ))}
+                  </div>
+
+                  <section className={styles.recordingPanel} aria-label="ضبط محلی جلسه">
+                    <div className={styles.recordingHeader}>
+                      <div>
+                        <strong><AudioLines size={16} /> ضبط صدا در دستگاه میزبان</strong>
+                        <small>فایل‌ها فقط روی دستگاه برگزارکننده ذخیره می‌شوند؛ ضبط بعد از رضایت همه آغاز می‌شود.</small>
+                      </div>
+                      {isHost && (!recordingSession || !["pending", "recording"].includes(recordingSession.status)) && (
+                        <button type="button" onClick={() => void requestRecording()}>
+                          <Radio size={15} /> درخواست ضبط
+                        </button>
+                      )}
+                      {isHost && recordingSession && ["pending", "recording"].includes(recordingSession.status) && (
+                        <button type="button" className={styles.stopRecording} onClick={() => void finishRecording()}>
+                          <CircleStop size={15} /> {recordingSession.status === "recording" ? "پایان ضبط" : "لغو درخواست"}
+                        </button>
+                      )}
+                    </div>
+                    {recordingSession?.status === "pending" && (
+                      <div className={styles.consentPanel}>
+                        <span>میزبان درخواست ضبط صدا داده است. با پذیرش، صدای تو در فایل محلی میزبان ذخیره می‌شود.</span>
+                        {recordingConsents.find((consent) => consent.user_id === profile.id)?.status === "pending" ? (
+                          <div>
+                            <button type="button" onClick={() => void respondToRecording(true)}><CheckCheck size={14} /> می‌پذیرم</button>
+                            <button type="button" className={styles.stopRecording} onClick={() => void respondToRecording(false)}><X size={14} /> نمی‌پذیرم</button>
+                          </div>
+                        ) : (
+                          <strong>پاسخ تو ثبت شده؛ شروع ضبط منتظر پاسخ دیگران است.</strong>
+                        )}
+                      </div>
+                    )}
+                    {recordingSession?.status === "recording" && (
+                      <div className={styles.recordingLive}>
+                        <i /> ضبط فعال است
+                        {recordingConsents.map((consent) => (
+                          <small key={consent.user_id}>{consent.display_name}: رضایت داده</small>
+                        ))}
+                      </div>
+                    )}
+                    {recordingSession?.status === "declined" && (
+                      <p className={styles.audioWarning}>یکی از شرکت‌کنندگان رضایت نداد؛ ضبط انجام نشد.</p>
+                    )}
+                    {savedRecordings.length > 0 && (
+                      <div className={styles.savedRecordings}>
+                        <strong>ضبط‌های محلی این جلسه</strong>
+                        {savedRecordings.map((recording) => (
+                          <article key={recording.id}>
+                            <span>{recording.speakerName} · {Math.max(1, Math.round(recording.durationMs / 1000)).toLocaleString("fa-IR")} ثانیه</span>
+                            <button type="button" onClick={() => downloadRecording(recording)} aria-label={`دانلود صدای ${recording.speakerName}`}><Download size={15} /></button>
+                            <button type="button" onClick={() => void removeRecording(recording)} aria-label={`حذف صدای ${recording.speakerName}`}><Trash2 size={15} /></button>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className={styles.chatPanel} aria-label="گفت‌وگوی کلاب">
+                    <header>
+                      <h3><Smile size={17} /> گفت‌وگوی هم‌زمان</h3>
+                      <span>{chatMessages.length.toLocaleString("fa-IR")} پیام</span>
+                    </header>
+                    <div className={styles.chatMessages} aria-live="polite">
+                      {chatMessages.map((message) => {
+                        const emoji = CHAT_EMOJIS.find((item) => item.emoji === message.body.trim());
+                        return (
+                          <article className={styles.chatMessage} key={message.id}>
+                            <strong>{message.sender_name}</strong>
+                            <span data-emoji-motion={emoji?.motion}>{message.body}</span>
+                            <time>{new Date(message.created_at).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</time>
+                          </article>
+                        );
+                      })}
+                      {!chatMessages.length && <p className={styles.chatEmpty}>گفت‌وگو را با یک پیام شروع کن.</p>}
+                    </div>
+                    <form className={styles.chatComposer} onSubmit={(event) => {
+                      event.preventDefault();
+                      void sendChatMessage(chatDraft);
+                    }}>
+                      <div className={styles.emojiAnchor}>
+                        <button type="button" aria-label="بازکردن بانک ایموجی" aria-expanded={emojiPickerOpen} onClick={() => setEmojiPickerOpen((open) => !open)}>
+                          <Smile size={18} />
+                        </button>
+                        {emojiPickerOpen && (
+                          <div className={styles.emojiPicker} aria-label="بانک ایموجی">
+                            {CHAT_EMOJIS.map((item) => (
+                              <button
+                                type="button"
+                                key={item.emoji}
+                                data-motion={item.motion}
+                                aria-label={item.label}
+                                title={item.label}
+                                onClick={() => void sendChatMessage(item.emoji)}
+                              >
+                                {item.emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <input value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} maxLength={1200} placeholder="پیامت را بنویس…" aria-label="پیام کلاب" />
+                      <button type="submit" disabled={!chatDraft.trim()} aria-label="ارسال پیام"><Send size={17} /></button>
+                    </form>
+                  </section>
 
                   <section className={styles.participantSection} aria-label="شرکت‌کنندگان">
                     <header>
@@ -877,6 +1404,18 @@ export function ClubRoom({
                   </section>
                 </>
               )}
+              {room.status === "ended" && savedRecordings.length > 0 && (
+                <section className={styles.savedRecordings} aria-label="ضبط‌های محلی ذخیره‌شده">
+                  <strong>ضبط‌های ذخیره‌شده در این دستگاه</strong>
+                  {savedRecordings.map((recording) => (
+                    <article key={recording.id}>
+                      <span>{recording.speakerName} · {Math.max(1, Math.round(recording.durationMs / 1000)).toLocaleString("fa-IR")} ثانیه</span>
+                      <button type="button" onClick={() => downloadRecording(recording)} aria-label={`دانلود صدای ${recording.speakerName}`}><Download size={15} /></button>
+                      <button type="button" onClick={() => void removeRecording(recording)} aria-label={`حذف صدای ${recording.speakerName}`}><Trash2 size={15} /></button>
+                    </article>
+                  ))}
+                </section>
+              )}
             </>
           )}
         </section>
@@ -915,6 +1454,38 @@ export function ClubRoom({
                 <strong>فعلاً کلابی زنده نیست</strong>
                 <span>وقتی مشاوری جلسه‌ای را آغاز کند، اینجا نمایش داده می‌شود.</span>
               </div>
+            )}
+          </section>
+
+          <section className={styles.historySection} aria-labelledby="club-history-title">
+            <header className={styles.sectionHeader}>
+              <div>
+                <span className={styles.sectionIcon}><Check size={17} /></span>
+                <div>
+                  <h2 id="club-history-title">تاریخچهٔ جلسه‌ها</h2>
+                  <p>عنوان، توضیح، تصویر و زمان جلسه‌های قبلی.</p>
+                </div>
+              </div>
+              <span className={styles.count}>{historyRooms.length.toLocaleString("fa-IR")}</span>
+            </header>
+            {historyRooms.length ? (
+              <div className={styles.historyList}>
+                {historyRooms.map((pastRoom) => (
+                  <button type="button" className={styles.historyCard} key={pastRoom.id} onClick={() => void openRoom(pastRoom.id)}>
+                    {roomImageUrls[pastRoom.id]
+                      ? <img src={roomImageUrls[pastRoom.id]} alt="" />
+                      : <span className={styles.historyPlaceholder}><Radio size={19} /></span>}
+                    <span>
+                      <strong>{pastRoom.title}</strong>
+                      <small>با {pastRoom.host_name} · {new Date(pastRoom.ended_at ?? pastRoom.started_at).toLocaleDateString("fa-IR")}</small>
+                      {pastRoom.description && <small>{pastRoom.description}</small>}
+                    </span>
+                    <span className={styles.endedBadge}>پایان‌یافته</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.historyEmpty}>هنوز جلسهٔ پایان‌یافته‌ای ثبت نشده است.</div>
             )}
           </section>
 

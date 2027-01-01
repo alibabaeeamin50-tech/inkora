@@ -20,4 +20,11 @@ describe("Persian weekly calendar", () => {
     expect(next.weekStartIso).toBe("2026-12-19");
     expect(previous.weekStartIso).toBe("2026-12-05");
   });
+
+  it("uses the Tehran calendar date around midnight for weekly schedules", () => {
+    const week = getPersianWeekInfo(new Date("2027-01-01T20:45:00.000Z"));
+
+    expect(week.weekStartIso).toBe("2027-01-02");
+    expect(week.days[0].isoDate).toBe("2027-01-02");
+  });
 });

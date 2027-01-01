@@ -231,3 +231,127 @@ studyPlanRoutes.patch("/study-plan/move-requests/:id", auth, async (c) => {
   await notifyUser(c.env.DB, request.student_user_id, "plan-move-review", parsed.data.decision === "approved" ? "درخواست جابه‌جایی تأیید شد" : "درخواست جابه‌جایی رد شد", parsed.data.note.trim(), "study-plan", request.id);
   return c.json({ data: { id: request.id, status: parsed.data.decision } });
 });
+
+studyPlanRoutes.post("/links/:id/study-sessions", auth, async (c) => {
+  const link = await activeMemberLink(c, c.req.param("id"));
+  if (!link || memberSide(link, c.get("user").id) !== "student") {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  const parsed = z.object({
+    weekStart: dateSchema,
+    cellId: z.string().min(1).max(100),
+    mode: z.enum(["countdown", "pomodoro25", "pomodoro45"]),
+    plannedSeconds: z.number().int().min(1).max(43200)
+  }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: { code: "VALIDATION_ERROR", issues: parsed.error.issues } }, 400);
+  }
+
+  const cell = await c.env.DB.prepare(
+    "SELECT cell.id FROM counselor_plan_cells cell JOIN counselor_weekly_plans plan ON plan.id=cell.plan_id WHERE cell.id=? AND plan.link_id=? AND plan.week_id=? AND cell.is_task=1 AND cell.is_locked=0"
+  ).bind(parsed.data.cellId, link.id, parsed.data.weekStart).first<{ id: string }>();
+  if (!cell) return c.json({ error: { code: "TASK_NOT_FOUND_OR_LOCKED" } }, 404);
+
+  const id = randomId();
+  const inserted = await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO counselor_study_sessions(id,link_id,cell_id,student_user_id,mode,planned_seconds) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM counselor_study_sessions WHERE student_user_id=? AND status='active')"
+  ).bind(
+    id,
+    link.id,
+    cell.id,
+    c.get("user").id,
+    parsed.data.mode,
+    parsed.data.plannedSeconds,
+    c.get("user").id
+  ).run();
+  if (!inserted.meta.changes) {
+    return c.json({ error: { code: "STUDY_SESSION_ALREADY_ACTIVE" } }, 409);
+  }
+  const session = await c.env.DB.prepare(
+    "SELECT * FROM counselor_study_sessions WHERE id=?"
+  ).bind(id).first();
+  return c.json({ data: session }, 201);
+});
+
+studyPlanRoutes.get("/links/:id/study-sessions/active", auth, async (c) => {
+  const link = await activeMemberLink(c, c.req.param("id"));
+  if (!link || memberSide(link, c.get("user").id) !== "student") {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  const session = await c.env.DB.prepare(
+    "SELECT * FROM counselor_study_sessions WHERE link_id=? AND student_user_id=? AND status IN ('active','paused') ORDER BY created_at DESC LIMIT 1"
+  ).bind(link.id, c.get("user").id).first<{
+    id: string;
+    status: "active" | "paused";
+  }>();
+  if (session?.status === "active") {
+    await c.env.DB.prepare(
+      "UPDATE counselor_study_sessions SET status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='active'"
+    ).bind(session.id).run();
+  }
+  const recovered = session
+    ? await c.env.DB.prepare("SELECT * FROM counselor_study_sessions WHERE id=?").bind(session.id).first()
+    : null;
+  return c.json({ data: { session: recovered } });
+});
+
+studyPlanRoutes.patch("/study-sessions/:id", auth, async (c) => {
+  const session = await c.env.DB.prepare(
+    "SELECT s.id,s.cell_id,s.student_user_id,s.status,s.elapsed_seconds,l.id link_id,l.status link_status FROM counselor_study_sessions s JOIN counselor_links l ON l.id=s.link_id WHERE s.id=?"
+  ).bind(c.req.param("id")).first<{
+    id: string;
+    cell_id: string;
+    student_user_id: string;
+    status: string;
+    elapsed_seconds: number;
+    link_id: string;
+    link_status: string;
+  }>();
+  if (
+    !session ||
+    session.link_status !== "active" ||
+    session.student_user_id !== c.get("user").id
+  ) {
+    return c.json({ error: { code: "NOT_FOUND_OR_FORBIDDEN" } }, 404);
+  }
+  const parsed = z.object({
+    elapsedSeconds: z.number().int().min(0).max(43200),
+    status: z.enum(["active", "paused", "completed", "stopped"])
+  }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: { code: "VALIDATION_ERROR", issues: parsed.error.issues } }, 400);
+  }
+  if (!["active", "paused"].includes(session.status)) {
+    if (session.status === parsed.data.status) {
+      const existing = await c.env.DB.prepare(
+        "SELECT * FROM counselor_study_sessions WHERE id=?"
+      ).bind(session.id).first();
+      return c.json({ data: existing });
+    }
+    return c.json({ error: { code: "STUDY_SESSION_ALREADY_ENDED" } }, 409);
+  }
+
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(
+      "UPDATE OR IGNORE counselor_study_sessions SET elapsed_seconds=MAX(elapsed_seconds,?),status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),ended_at=CASE WHEN ? IN ('completed','stopped') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE id=? AND status IN ('active','paused') AND (?<>'active' OR NOT EXISTS(SELECT 1 FROM counselor_study_sessions WHERE student_user_id=? AND status='active' AND id<>?))"
+    ).bind(
+      parsed.data.elapsedSeconds,
+      parsed.data.status,
+      parsed.data.status,
+      session.id,
+      parsed.data.status,
+      session.student_user_id,
+      session.id
+    ),
+    c.env.DB.prepare(
+      "UPDATE counselor_plan_cells SET actual_study_seconds=(SELECT COALESCE(SUM(elapsed_seconds),0) FROM counselor_study_sessions WHERE cell_id=?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?"
+    ).bind(session.cell_id, session.cell_id)
+  ]);
+  if (!results[0].meta.changes) {
+    return c.json({ error: { code: "STUDY_SESSION_ALREADY_ACTIVE" } }, 409);
+  }
+  const updated = await c.env.DB.prepare(
+    "SELECT * FROM counselor_study_sessions WHERE id=?"
+  ).bind(session.id).first();
+  return c.json({ data: updated });
+});

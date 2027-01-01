@@ -14,6 +14,39 @@ export interface MediaBlobRecord {
   createdAt: number;
 }
 
+export interface ClubRecordingRecord {
+  id: string;
+  roomId: string;
+  sessionId: string;
+  speakerId: string;
+  speakerName: string;
+  roomTitle: string;
+  mimeType: string;
+  blob: Blob;
+  durationMs: number;
+  createdAt: number;
+}
+
+export interface StudySessionRecord {
+  id: string;
+  studentProfileId: string;
+  cellId: string;
+  mode: "countdown" | "pomodoro25" | "pomodoro45";
+  plannedSeconds: number;
+  elapsedSeconds: number;
+  status: "active" | "paused" | "completed" | "stopped";
+  createdAt: number;
+  updatedAt: number;
+  endedAt?: number;
+}
+
+export interface StudyRoomSettingRecord {
+  id: string;
+  backgroundImage?: Blob;
+  backgroundMimeType?: string;
+  updatedAt: number;
+}
+
 export interface CollaborationSnapshotRecord {
   id: string;
   documentId: string;
@@ -261,6 +294,7 @@ export interface PlanCellRecord {
   iconSize?: number;
   iconPosition?: "start" | "center" | "end";
   textStyle?: PlannerTextStyle;
+  actualStudySeconds?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -314,10 +348,12 @@ export interface CompletedTaskSnapshot {
   title: string;
   dayTitle: string;
   timeTitle: string;
+  studySeconds?: number;
 }
 
 export interface EndOfDayReportRecord {
   id: string;
+  remoteReportId?: string;
   advisorProfileId: string;
   studentProfileId: string;
   planId: string;
@@ -328,6 +364,7 @@ export interface EndOfDayReportRecord {
   satisfaction: StudentSatisfaction;
   weakness: string;
   completedTasks: CompletedTaskSnapshot[];
+  totalStudySeconds?: number;
   examResults?: ExamResultSnapshot[];
   voiceNote?: Blob;
   voiceMimeType?: string;

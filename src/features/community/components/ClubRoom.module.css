@@ -102,6 +102,7 @@
 }
 
 .liveSection,
+.historySection,
 .createSection,
 .roomPanel {
   min-width: 0;
@@ -110,6 +111,10 @@
   border: 1px solid var(--border);
   border-radius: 18px;
   box-shadow: var(--shadow-sm);
+}
+
+.historySection {
+  grid-column: 1 / -1;
 }
 
 .sectionHeader {
@@ -341,7 +346,59 @@
 }
 
 .roomPanel {
+  position: relative;
+  overflow: hidden;
   min-height: 350px;
+  isolation: isolate;
+}
+
+.roomPanel > *:not(.ambientBackdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+.ambientBackdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .48;
+}
+
+.ambientBackdrop i {
+  position: absolute;
+  width: 210px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(48px);
+  animation: ambientDrift 14s ease-in-out infinite alternate;
+}
+
+.ambientBackdrop i:first-child {
+  top: -90px;
+  right: -45px;
+  background: color-mix(in srgb, var(--brand) 36%, transparent);
+}
+
+.ambientBackdrop i:nth-child(2) {
+  bottom: -100px;
+  left: 18%;
+  background: color-mix(in srgb, #69c7b6 32%, transparent);
+  animation-delay: -5s;
+}
+
+.ambientBackdrop i:last-child {
+  top: 38%;
+  left: 68%;
+  width: 140px;
+  background: color-mix(in srgb, #eab86c 32%, transparent);
+  animation-delay: -9s;
+}
+
+@keyframes ambientDrift {
+  from { transform: translate3d(-12px, 8px, 0) scale(.92); }
+  to { transform: translate3d(35px, -22px, 0) scale(1.12); }
 }
 
 .roomToolbar {
@@ -368,6 +425,16 @@
   gap: 7px;
   padding: 28px 12px 20px;
   text-align: center;
+}
+
+.roomCover {
+  width: min(100%, 560px);
+  max-height: 230px;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
 }
 
 .liveBadge,
@@ -466,6 +533,26 @@
   font-size: 8px;
 }
 
+.imageUpload {
+  grid-column: 1 / -1;
+  width: fit-content;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.imageUpload input {
+  display: none;
+}
+
 .joinedStatus {
   display: flex;
   align-items: center;
@@ -526,6 +613,447 @@
 .audioWarning {
   flex-basis: 100%;
   color: #b83449;
+}
+
+.reactionBar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.reactionBar > span {
+  margin-inline-end: auto;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.reactionBar button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 17px;
+  cursor: pointer;
+  transition: transform .2s ease;
+}
+
+.reactionBar button:hover {
+  transform: translateY(-3px) scale(1.15);
+}
+
+.reactionOverlay {
+  position: absolute !important;
+  z-index: 5 !important;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.floatingReaction {
+  position: absolute;
+  bottom: 18%;
+  left: calc(10% + (var(--reaction-index, 0) * 6%));
+  font-size: 26px;
+  animation: floatReaction 4s ease-out forwards;
+}
+
+.floatingReaction:nth-child(2n) { left: 35%; animation-delay: .3s; }
+.floatingReaction:nth-child(3n) { left: 62%; animation-delay: .6s; }
+.floatingReaction:nth-child(4n) { left: 82%; animation-delay: .9s; }
+
+@keyframes floatReaction {
+  0% { opacity: 0; transform: translateY(25px) scale(.6) rotate(-12deg); }
+  15% { opacity: 1; transform: translateY(0) scale(1.15) rotate(8deg); }
+  100% { opacity: 0; transform: translateY(-180px) scale(.9) rotate(16deg); }
+}
+
+.recordingPanel,
+.chatPanel {
+  margin: 12px 0;
+  padding: 13px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  backdrop-filter: blur(8px);
+}
+
+.recordingHeader,
+.chatPanel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recordingHeader > div {
+  display: grid;
+  gap: 4px;
+}
+
+.recordingHeader strong,
+.chatPanel h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 9px;
+}
+
+.recordingHeader small,
+.chatPanel > header > span {
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.recordingHeader button,
+.consentPanel button,
+.savedRecordings button {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 9px;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.recordingHeader .stopRecording,
+.consentPanel .stopRecording {
+  color: #b83449;
+}
+
+.consentPanel {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  color: var(--text-secondary);
+  background: var(--background);
+  border-radius: 9px;
+  font-size: 8px;
+}
+
+.consentPanel > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.consentPanel strong {
+  color: var(--brand);
+}
+
+.recordingLive {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+  color: #b83449;
+  font-size: 9px;
+}
+
+.recordingLive i {
+  width: 8px;
+  height: 8px;
+  background: #d94b5d;
+  border-radius: 50%;
+  animation: recordingPulse 1.2s ease-in-out infinite alternate;
+}
+
+.recordingLive small {
+  padding: 4px 6px;
+  color: var(--text-secondary);
+  background: var(--background);
+  border-radius: 6px;
+  font-size: 7px;
+}
+
+@keyframes recordingPulse {
+  to { opacity: .4; transform: scale(.72); }
+}
+
+.savedRecordings {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.savedRecordings > strong {
+  font-size: 8px;
+}
+
+.savedRecordings article {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  background: var(--background);
+  border-radius: 8px;
+}
+
+.savedRecordings article > span {
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 8px;
+}
+
+.chatPanel > header {
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chatMessages {
+  max-height: 250px;
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: auto;
+  padding: 10px 2px;
+}
+
+.chatMessage {
+  max-width: 90%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  align-self: flex-start;
+  padding: 7px 9px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px 10px 10px 3px;
+}
+
+.chatMessage strong {
+  color: var(--brand);
+  font-size: 8px;
+}
+
+.chatMessage > span {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 9px;
+}
+
+.chatMessage > span[data-emoji-motion] {
+  font-size: 24px;
+  animation: emojiPop .65s cubic-bezier(.2,.9,.3,1.3);
+}
+
+.chatMessage > span[data-emoji-motion="shake"] { animation-name: emojiShake; }
+.chatMessage > span[data-emoji-motion="tilt"] { animation-name: emojiTilt; }
+.chatMessage > span[data-emoji-motion="float"] { animation-name: emojiFloat; }
+.chatMessage > span[data-emoji-motion="pulse"] { animation-name: emojiPulse; }
+.chatMessage > span[data-emoji-motion="sparkle"] { animation-name: emojiSparkle; }
+.chatMessage > span[data-emoji-motion="clap"] { animation-name: emojiClap; }
+.chatMessage > span[data-emoji-motion="flicker"] { animation-name: emojiFlicker; }
+
+.chatMessage time {
+  color: var(--text-secondary);
+  font-size: 7px;
+}
+
+.chatEmpty,
+.historyEmpty {
+  margin: auto;
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 8px;
+}
+
+.chatComposer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.chatComposer > input {
+  min-width: 0;
+  min-height: 32px;
+  flex: 1;
+  padding: 5px 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 9px;
+}
+
+.chatComposer > button,
+.emojiAnchor > button {
+  width: 33px;
+  height: 33px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.chatComposer > button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.emojiAnchor {
+  position: relative;
+}
+
+.emojiPicker {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(290px, 75vw);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+
+.emojiPicker button {
+  min-width: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+  border: 0;
+  border-radius: 8px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.emojiPicker button:hover,
+.emojiPicker button:focus-visible {
+  animation: emojiPop .5s ease;
+}
+
+@keyframes emojiPop {
+  0% { transform: scale(.65) rotate(-10deg); }
+  65% { transform: scale(1.25) rotate(5deg); }
+  100% { transform: scale(1); }
+}
+
+.emojiPicker button[data-motion="shake"]:hover { animation: emojiShake .55s ease; }
+.emojiPicker button[data-motion="tilt"]:hover { animation: emojiTilt .55s ease; }
+.emojiPicker button[data-motion="float"]:hover { animation: emojiFloat .7s ease; }
+.emojiPicker button[data-motion="pulse"]:hover { animation: emojiPulse .65s ease; }
+.emojiPicker button[data-motion="sparkle"]:hover { animation: emojiSparkle .8s ease; }
+.emojiPicker button[data-motion="clap"]:hover { animation: emojiClap .55s ease; }
+.emojiPicker button[data-motion="flicker"]:hover { animation: emojiFlicker .65s ease; }
+
+@keyframes emojiShake {
+  25% { transform: rotate(-14deg) translateX(-2px); }
+  75% { transform: rotate(14deg) translateX(2px); }
+}
+@keyframes emojiTilt {
+  50% { transform: rotate(25deg) scale(1.12); }
+}
+@keyframes emojiFloat {
+  50% { transform: translateY(-7px) scale(1.08); }
+}
+@keyframes emojiPulse {
+  50% { transform: scale(1.28); filter: drop-shadow(0 0 5px #ef6f91); }
+}
+@keyframes emojiSparkle {
+  50% { transform: rotate(18deg) scale(1.25); filter: brightness(1.3); }
+}
+@keyframes emojiClap {
+  25%, 75% { transform: scaleX(.72) scaleY(1.12); }
+}
+@keyframes emojiFlicker {
+  30% { transform: scale(1.2) rotate(-8deg); filter: brightness(1.4); }
+  70% { transform: scale(.95) rotate(7deg); }
+}
+
+.historyList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+}
+
+.historyCard {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.historyCard > img,
+.historyPlaceholder {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.historyPlaceholder {
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  background: var(--surface-soft);
+}
+
+.historyCard > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+
+.historyCard strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+}
+
+.historyCard small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 7px;
+}
+
+.historyCard .endedBadge {
+  flex: 0 0 auto;
 }
 
 .participantSection {

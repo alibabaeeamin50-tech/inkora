@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Clock3,
   LockKeyhole,
   MoreVertical,
   Palette,
@@ -27,7 +28,9 @@ import { toast } from "sonner";
 
 import type {
   CommunityProfileRecord,
+  CompletedTaskSnapshot,
   EndOfDayReportRecord,
+  ExamResultSnapshot,
   MorningReportRecord,
   PlanCellRecord,
   PlanColumnRecord,
@@ -42,6 +45,11 @@ import { IconPickerDialog, type IconPickerSelection } from "../../../icons/compo
 import { getPersianToday, getPersianWeekInfo } from "../utils/persianWeek";
 import { useAudioRecorder } from "../../../audio/hooks/useAudioRecorder";
 import { formatAudioDuration } from "../../../audio/services/audioFileUtils";
+import {
+  apiListCounselorReports,
+  apiReviewCounselorReport,
+  type ApiCounselorReport
+} from "../../../../services/api/counselorReportsApi";
 import {
   createOrUpdatePlanCell,
   createPlanColumn,
@@ -141,6 +149,121 @@ function getCellTextColor(cell?: PlanCellRecord): string | undefined {
   return blackContrast >= whiteContrast ? "#111827" : "#ffffff";
 }
 
+function formatStudyTime(seconds: number): string {
+  const safeSeconds = Math.max(0, seconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (safeSeconds > 0 && minutes === 0) {
+    return `${Math.floor(safeSeconds).toLocaleString("fa-IR")} ثانیه`;
+  }
+  return hours
+    ? `${hours.toLocaleString("fa-IR")} ساعت ${remainder.toLocaleString("fa-IR")} دقیقه`
+    : `${minutes.toLocaleString("fa-IR")} دقیقه`;
+}
+
+function getTehranHour(now: Date): number {
+  return Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tehran",
+    hour: "2-digit",
+    hourCycle: "h23"
+  }).format(now));
+}
+
+function readReportText(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function readReportNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function mapRemoteCompletedTasks(value: unknown): CompletedTaskSnapshot[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item !== "object" || item === null) return [];
+    const task = item as Record<string, unknown>;
+    const cellId = readReportText(task.cellId);
+    const title = readReportText(task.title);
+    if (!cellId || !title) return [];
+    return [{
+      cellId,
+      title,
+      dayTitle: readReportText(task.dayTitle) ?? "",
+      timeTitle: readReportText(task.timeTitle) ?? "",
+      studySeconds: readReportNumber(task.studySeconds) ?? 0
+    }];
+  });
+}
+
+function mapRemoteExamResults(value: unknown): ExamResultSnapshot[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item !== "object" || item === null) return [];
+    const exam = item as Record<string, unknown>;
+    const examId = readReportText(exam.examId);
+    const title = readReportText(exam.title);
+    const questionCount = readReportNumber(exam.questionCount);
+    const percent = readReportNumber(exam.percent);
+    const recordedAt = readReportNumber(exam.recordedAt);
+    if (!examId || !title || questionCount === undefined || percent === undefined || recordedAt === undefined) return [];
+    return [{
+      examId,
+      title,
+      questionCount,
+      percent,
+      recordedAt,
+      correctCount: readReportNumber(exam.correctCount),
+      wrongCount: readReportNumber(exam.wrongCount),
+      blankCount: readReportNumber(exam.blankCount)
+    }];
+  });
+}
+
+function mapRemoteEndOfDayReport(
+  report: ApiCounselorReport,
+  student: CommunityProfileRecord,
+  advisor: CommunityProfileRecord
+): EndOfDayReportRecord {
+  const payload = report.payload;
+  const dateLabel = readReportText(payload.persianDateLabel) ??
+    new Intl.DateTimeFormat("fa-IR", {
+      timeZone: "Asia/Tehran",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    }).format(new Date(`${report.report_date}T12:00:00Z`));
+  const submittedAt = Date.parse(report.submitted_at);
+  const satisfaction = payload.satisfaction === "excellent" ||
+      payload.satisfaction === "good" ||
+      payload.satisfaction === "okay" ||
+      payload.satisfaction === "difficult"
+    ? payload.satisfaction
+    : "okay";
+  return {
+    id: report.id,
+    remoteReportId: report.id,
+    advisorProfileId: advisor.id,
+    studentProfileId: student.id,
+    planId: readReportText(payload.planId) ?? "",
+    reportDateIso: report.report_date,
+    persianDateLabel: dateLabel,
+    testCount: readReportNumber(payload.testCount) ?? 0,
+    writtenQuestionCount: readReportNumber(payload.writtenQuestionCount) ?? 0,
+    satisfaction,
+    weakness: readReportText(payload.weakness) ?? "",
+    completedTasks: mapRemoteCompletedTasks(payload.completedTasks),
+    totalStudySeconds: readReportNumber(payload.totalStudySeconds) ?? 0,
+    examResults: mapRemoteExamResults(payload.examResults),
+    status: report.status === "accepted" ? "approved" : report.status,
+    reviewNote: report.review_comment ?? undefined,
+    submittedAt: Number.isFinite(submittedAt) ? submittedAt : Date.now(),
+    reviewedAt: report.reviewed_at ? Date.parse(report.reviewed_at) : undefined,
+    createdAt: Number.isFinite(submittedAt) ? submittedAt : Date.now(),
+    updatedAt: report.reviewed_at ? Date.parse(report.reviewed_at) : Number.isFinite(submittedAt) ? submittedAt : Date.now()
+  };
+}
+
 export function WeeklyPlanner({
   profile,
   student,
@@ -164,6 +287,8 @@ export function WeeklyPlanner({
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportBody, setReportBody] = useState("");
+  const [remoteReports, setRemoteReports] = useState<ApiCounselorReport[]>([]);
+  const [remoteReportError, setRemoteReportError] = useState<string | null>(null);
   const [endReportDialogOpen, setEndReportDialogOpen] = useState(false);
   const [endReportSubmitting, setEndReportSubmitting] = useState(false);
   const [clock, setClock] = useState(() => new Date());
@@ -209,6 +334,35 @@ export function WeeklyPlanner({
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (!onlineLinkId) {
+      setRemoteReports([]);
+      setRemoteReportError(null);
+      return;
+    }
+    let active = true;
+    const loadReports = async () => {
+      try {
+        const response = await apiListCounselorReports(onlineLinkId);
+        if (active) {
+          setRemoteReports(response.data.filter((report) => report.kind === "final"));
+          setRemoteReportError(null);
+        }
+      } catch (error) {
+        console.error("Loading online end-of-day reports failed:", error);
+        if (active) {
+          setRemoteReportError(error instanceof Error ? error.message : "گزارش‌های آنلاین دریافت نشدند.");
+        }
+      }
+    };
+    void loadReports();
+    const interval = window.setInterval(() => void loadReports(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [onlineLinkId]);
+
   const columns = useLiveQuery(
     () => plan
       ? inkoraDB.planColumns.where("planId").equals(plan.id).sortBy("position")
@@ -250,9 +404,33 @@ export function WeeklyPlanner({
       report.reportDateIso === today.isoDate
     );
   }, [morningReports, student.id]);
-  const todayEndReport = useMemo(() => (endOfDayReports ?? []).find((report) =>
+  const remoteFinalReports = useMemo(() => remoteReports
+    .filter((report) => report.kind === "final" && report.student_user_id === student.id)
+    .map((report) => mapRemoteEndOfDayReport(report, student, advisor)),
+  [advisor, remoteReports, student]);
+  const allEndOfDayReports = useMemo(() => {
+    const remoteDates = new Set(remoteFinalReports.map((report) => report.reportDateIso));
+    const localReports = (endOfDayReports ?? []).filter((report) =>
+      report.studentProfileId === student.id && !remoteDates.has(report.reportDateIso)
+    );
+    const remoteWithLocalAudio = remoteFinalReports.map((report) => {
+      const local = (endOfDayReports ?? []).find((item) =>
+        item.studentProfileId === student.id && item.reportDateIso === report.reportDateIso
+      );
+      return local
+        ? {
+            ...report,
+            voiceNote: local.voiceNote,
+            voiceMimeType: local.voiceMimeType,
+            voiceDurationMs: local.voiceDurationMs
+          }
+        : report;
+    });
+    return [...remoteWithLocalAudio, ...localReports];
+  }, [endOfDayReports, remoteFinalReports, student.id]);
+  const todayEndReport = useMemo(() => allEndOfDayReports.find((report) =>
     report.studentProfileId === student.id && report.reportDateIso === getPersianToday().isoDate
-  ), [endOfDayReports, student.id]);
+  ), [allEndOfDayReports, student.id]);
   const studentMorningReports = useMemo(() => (morningReports ?? [])
     .filter((report) => report.studentProfileId === student.id)
     .sort((left, right) => right.reportDateIso.localeCompare(left.reportDateIso)),
@@ -275,7 +453,8 @@ export function WeeklyPlanner({
     cell.columnId === todayColumn?.id && cell.isTask && !cell.isLocked && cell.isCompleted
   ).map((cell) => ({
     title: cell.title,
-    time: rows.find((row) => row.id === cell.rowId)?.title ?? "زمان ثبت نشده"
+    time: rows.find((row) => row.id === cell.rowId)?.title ?? "زمان ثبت نشده",
+    studySeconds: cell.actualStudySeconds ?? 0
   }));
 
   const handleAddColumn = async () => {
@@ -525,7 +704,7 @@ export function WeeklyPlanner({
             title={!todayColumn ? "برنامه امروز در دسترس نیست" : undefined}
           >
             <ClipboardCheck size={17} />
-            <span>{todayEndReport ? "گزارش نهایی قفل شده" : endReportWindowOpen ? "ثبت گزارش پایان روز" : clock.getHours() < 20 ? "ثبت از ساعت ۲۰" : "مهلت ثبت پایان یافته"}</span>
+            <span>{todayEndReport ? "گزارش نهایی قفل شده"             : endReportWindowOpen ? "ثبت گزارش پایان روز" : getTehranHour(clock) < 20 ? "ثبت از ساعت ۲۰" : "مهلت ثبت پایان یافته"}</span>
             {!todayEndReport && <small>۲۰:۰۰ تا ۲۳:۰۰</small>}
           </button>
         )}
@@ -539,17 +718,32 @@ export function WeeklyPlanner({
         <section className={styles.endReports}>
           <header>
             <div><small>ثبت روزانه · {student.name}</small><h3>گزارش نهایی روز</h3></div>
-            <span>{(endOfDayReports ?? []).filter((report) => report.studentProfileId === student.id && report.status === "submitted").length.toLocaleString("fa-IR")} در انتظار بررسی</span>
+            <span>{allEndOfDayReports.filter((report) => report.status === "submitted").length.toLocaleString("fa-IR")} در انتظار بررسی</span>
           </header>
-          {(endOfDayReports ?? []).filter((report) => report.studentProfileId === student.id)
+          {remoteReportError && <p className={styles.noEndReports} role="alert">{remoteReportError}</p>}
+          {allEndOfDayReports
             .sort((a, b) => b.reportDateIso.localeCompare(a.reportDateIso))
             .map((report) => (
               <EndOfDayAdvisorCard
                 key={report.id}
                 report={report}
                 onReview={async (decision, note) => {
+                  const reportId = report.remoteReportId;
                   try {
-                    await reviewEndOfDayReport(profile, report, decision, note);
+                    if (onlineLinkId && reportId) {
+                      const result = await apiReviewCounselorReport(
+                        reportId,
+                        decision === "approved" ? "accepted" : "rejected",
+                        note ?? ""
+                      );
+                      setRemoteReports((current) => current.map((item) =>
+                        item.id === reportId
+                          ? { ...item, status: result.data.status, review_comment: result.data.comment }
+                          : item
+                      ));
+                    } else {
+                      await reviewEndOfDayReport(profile, report, decision, note);
+                    }
                     toast.success(decision === "approved" ? "گزارش نهایی پذیرفته شد." : "گزارش نهایی رد شد.");
                   } catch (error) {
                     toast.error(error instanceof Error ? error.message : "بررسی گزارش ناموفق بود.");
@@ -557,7 +751,7 @@ export function WeeklyPlanner({
                 }}
               />
             ))}
-          {!(endOfDayReports ?? []).some((report) => report.studentProfileId === student.id) && (
+          {!allEndOfDayReports.length && !remoteReportError && (
             <p className={styles.noEndReports}>هنوز گزارش نهایی ثبت نشده است.</p>
           )}
         </section>
@@ -705,6 +899,16 @@ export function WeeklyPlanner({
                           <Plus size={14} /> افزودن
                         </button>
                       )
+                    )}
+
+                    {cell?.isTask && (cell.actualStudySeconds ?? 0) > 0 && (
+                      <span
+                        className={styles.studyTimeBadge}
+                        aria-label={`زمان مطالعهٔ واقعی ${formatStudyTime(cell.actualStudySeconds ?? 0)}`}
+                      >
+                        <Clock3 size={11} />
+                        {formatStudyTime(cell.actualStudySeconds ?? 0)}
+                      </span>
                     )}
 
                     {openMenuId === cell?.id && cell && (
@@ -874,7 +1078,7 @@ export function WeeklyPlanner({
           onSubmit={async (input) => {
             setEndReportSubmitting(true);
             try {
-              await submitEndOfDayReport(profile, advisor.id, plan.id, input);
+              await submitEndOfDayReport(profile, advisor.id, plan.id, input, onlineLinkId);
               setEndReportDialogOpen(false);
               toast.success("گزارش پایان روز برای مشاور ارسال شد و قفل شد.");
             } catch (error) {
@@ -1100,7 +1304,7 @@ function EndOfDayReportComposer({
 }: {
   studentName: string;
   dateLabel: string;
-  completedTasks: Array<{ title: string; time: string }>;
+  completedTasks: Array<{ title: string; time: string; studySeconds: number }>;
   saving: boolean;
   onClose: () => void;
   onSubmit: (input: EndOfDayFormInput) => Promise<void>;
@@ -1147,7 +1351,7 @@ function EndOfDayReportComposer({
         <section className={styles.completedTaskPanel}>
           <div><strong>تسک‌های انجام‌شدهٔ امروز</strong><span>{completedTasks.length.toLocaleString("fa-IR")} تسک</span></div>
           {completedTasks.length ? (
-            <ul>{completedTasks.map((task, index) => <li key={`${task.title}-${index}`}><span>{task.title || "تسک بدون عنوان"}</span><small>{task.time}</small></li>)}</ul>
+            <ul>{completedTasks.map((task, index) => <li key={`${task.title}-${index}`}><span>{task.title || "تسک بدون عنوان"}</span><small>{task.time} · مطالعهٔ واقعی {formatStudyTime(task.studySeconds)}</small></li>)}</ul>
           ) : <p>هنوز تسکی برای امروز به‌عنوان انجام‌شده علامت نخورده است.</p>}
           <small className={styles.voiceInstruction}>در ویس، برای هر تسک بگو چه‌کاری انجام دادی و چه نتیجه‌ای گرفتی.</small>
         </section>
@@ -1215,8 +1419,8 @@ function EndOfDayReportSummary({ report }: { report: EndOfDayReportRecord }) {
   return (
     <section className={styles.studentEndReport}>
       <header><div><small>گزارش {report.persianDateLabel}</small><h3>گزارش پایان روز ارسال شد</h3></div><span className={`${styles.endStatus} ${styles[`endStatus_${report.status}`]}`}>{report.status === "submitted" ? "در انتظار بررسی" : report.status === "approved" ? "پذیرفته‌شده" : "ردشده · قفل"}</span></header>
-      <div className={styles.endReportMetrics}><span>تست <b>{report.testCount.toLocaleString("fa-IR")}</b></span><span>تشریحی <b>{report.writtenQuestionCount.toLocaleString("fa-IR")}</b></span><span>{satisfaction.emoji} {satisfaction.label}</span><span>{report.completedTasks.length.toLocaleString("fa-IR")} تسک انجام‌شده</span></div>
-      {report.completedTasks.length > 0 && <ul className={styles.reportTaskList}>{report.completedTasks.map((task) => <li key={task.cellId}>{task.title} <small>{task.timeTitle}</small></li>)}</ul>}
+      <div className={styles.endReportMetrics}><span>تست <b>{report.testCount.toLocaleString("fa-IR")}</b></span><span>تشریحی <b>{report.writtenQuestionCount.toLocaleString("fa-IR")}</b></span><span>{satisfaction.emoji} {satisfaction.label}</span><span>{report.completedTasks.length.toLocaleString("fa-IR")} تسک انجام‌شده</span><span>مطالعه <b>{formatStudyTime(report.totalStudySeconds ?? 0)}</b></span></div>
+      {report.completedTasks.length > 0 && <ul className={styles.reportTaskList}>{report.completedTasks.map((task) => <li key={task.cellId}>{task.title} <small>{task.timeTitle} · مطالعهٔ واقعی {formatStudyTime(task.studySeconds ?? 0)}</small></li>)}</ul>}
       {report.examResults?.length ? <div className={styles.examResultSummary}><strong>نتایج آزمون‌های امروز</strong>{report.examResults.map((result) => <span key={result.examId}>{result.title} · {result.questionCount} سؤال · {result.correctCount ?? 0} درست · {result.wrongCount ?? 0} غلط · {result.blankCount ?? 0} نزده · {result.percent}٪</span>)}</div> : null}
       {report.weakness && <p className={styles.reportWeaknessText}><strong>نیاز به تقویت:</strong> {report.weakness}</p>}
       {audioUrl && <audio className={styles.reportAudio} controls src={audioUrl} />}
@@ -1243,8 +1447,8 @@ function EndOfDayAdvisorCard({
   return (
     <article className={styles.endAdvisorCard}>
       <header><strong>{report.persianDateLabel}</strong><span className={`${styles.endStatus} ${styles[`endStatus_${report.status}`]}`}>{report.status === "submitted" ? "در انتظار بررسی" : report.status === "approved" ? "پذیرفته‌شده" : "ردشده"}</span></header>
-      <div className={styles.endReportMetrics}><span>تست <b>{report.testCount}</b></span><span>تشریحی <b>{report.writtenQuestionCount}</b></span><span>{satisfaction.emoji} {satisfaction.label}</span><span>{report.completedTasks.length} تسک</span></div>
-      <ul className={styles.reportTaskList}>{report.completedTasks.length ? report.completedTasks.map((task) => <li key={task.cellId}>{task.title}<small>{task.dayTitle} · {task.timeTitle}</small></li>) : <li>تسک تکمیل‌شده‌ای ثبت نشده است.</li>}</ul>
+      <div className={styles.endReportMetrics}><span>تست <b>{report.testCount}</b></span><span>تشریحی <b>{report.writtenQuestionCount}</b></span><span>{satisfaction.emoji} {satisfaction.label}</span><span>{report.completedTasks.length} تسک</span><span>مطالعه <b>{formatStudyTime(report.totalStudySeconds ?? 0)}</b></span></div>
+      <ul className={styles.reportTaskList}>{report.completedTasks.length ? report.completedTasks.map((task) => <li key={task.cellId}>{task.title}<small>{task.dayTitle} · {task.timeTitle} · مطالعهٔ واقعی {formatStudyTime(task.studySeconds ?? 0)}</small></li>) : <li>تسک تکمیل‌شده‌ای ثبت نشده است.</li>}</ul>
       {report.examResults?.length ? <div className={styles.examResultSummary}><strong>نتایج آزمون‌های امروز</strong>{report.examResults.map((result) => <span key={result.examId}>{result.title} · {result.questionCount} سؤال · {result.correctCount ?? 0} درست · {result.wrongCount ?? 0} غلط · {result.blankCount ?? 0} نزده · {result.percent}٪</span>)}</div> : null}
       {report.weakness && <p className={styles.reportWeaknessText}><strong>نیاز به تقویت:</strong> {report.weakness}</p>}
       {audioUrl && <audio className={styles.reportAudio} controls src={audioUrl} />}

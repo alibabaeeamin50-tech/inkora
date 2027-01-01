@@ -53,6 +53,8 @@ describe("Supabase Auth schema migration", () => {
     await applyMigration("0006_community_codes.sql");
     await applyMigration("0007_study_plan_structure.sql");
     await applyMigration("0008_club_rooms.sql");
+    await applyMigration("0009_club_experience.sql");
+    await applyMigration("0010_study_sessions.sql");
 
     const user = await DB.prepare(
       "SELECT id,email,display_name,role,community_role,community_role_change_used,community_code FROM users WHERE id=?"
@@ -84,6 +86,8 @@ describe("Supabase Auth schema migration", () => {
     expect((await DB.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
     const linkColumns = await DB.prepare("PRAGMA table_info(counselor_links)").all<{ name: string }>();
     expect(linkColumns.results.map((column) => column.name)).toContain("requested_by_user_id");
+    const planCellColumns = await DB.prepare("PRAGMA table_info(counselor_plan_cells)").all<{ name: string }>();
+    expect(planCellColumns.results.map((column) => column.name)).toContain("actual_study_seconds");
     expect((await DB.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
   });
 });
